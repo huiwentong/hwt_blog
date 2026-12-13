@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (
     QSplitter, QMessageBox, QMenu,
 )
 from PySide6.QtCore import Qt
-from app.convert_h5 import convert_h5
+from app.convert_h5 import convert_h5, upload_and_replace_media
+from app.cos.cos_client import CosClient
 from app.validation import validate_tool
 from app.db_manager import DbManager
 import re
@@ -113,47 +114,100 @@ class ToolTab(QWidget):
         s = s.strip("-")
         return s if s else "h5-page"
 
-    def _browse_h5(self):
-        from PySide6.QtWidgets import QFileDialog
-        file_path, _ = QFileDialog.getOpenFileName(
-            self, "选择静态H5文件", "",
-            "HTML 文件 (*.html *.htm);;所有文件(*.*)",
-        )
-        if not file_path:
-            return
-        try:
+    def _read_h5_text(self, file_path: str):
+        """Read the H5 file trying several common encodings."""
+        for enc in ("utf-8", "utf-8-sig", "gbk"):
             try:
-                html_content = convert_h5(file_path)
-            except:
-                with open(file_path, "r", encoding="utf-8") as f:
-                    html_content = f.read()
-                    
-        except Exception as e:
-            QMessageBox.critical(self, "读取失败", f"无法读取文件: {e}")
-            return
-        title_match = __import__("re").search(chr(60)+"title[^"+chr(62)+"]*"+chr(62)+"(.*?)"+chr(60)+"/title"+chr(62), html_content, __import__("re").IGNORECASE | __import__("re").DOTALL)
-        base_name = __import__("os").path.splitext(__import__("os").path.basename(file_path))[0]
-        page_title = title_match.group(1).strip() if title_match else base_name
-        slug = self._slugify(base_name)
+                with open(file_path, "r", encoding=enc) as f:
+                    return f.read()
+            except UnicodeDecodeError:
+                continue
+            except Exception as e:
+                QMessageBox.critical(self, "读取失败", f"无法读取文件: {e}")
+                return None
+        QMessageBox.critical(self, "读取失败", "无法识别文件编码（请另存为 UTF-8 后重试）")
+        return None
+
+    def _save_h5_page(self, slug: str, html_content: str) -> str:
+        """Insert the H5 page, appending a numeric suffix if the slug exists."""
         try:
             self.db.add_h5_page(slug, html_content)
+            return slug
         except ValueError:
             idx = 2
             while True:
                 new_slug = f"{slug}-{idx}"
                 try:
                     self.db.add_h5_page(new_slug, html_content)
-                    slug = new_slug
-                    break
+                    return new_slug
                 except ValueError:
                     idx += 1
+
+    def _browse_h5(self):
+        from PySide6.QtWidgets import QFileDialog, QApplication
+        file_path, _ = QFileDialog.getOpenFileName(
+            self, "选择静态H5文件", "",
+            "HTML 文件 (*.html *.htm);;所有文件(*.*)",
+        )
+        if not file_path:
+            return
+
+        html_content = self._read_h5_text(file_path)
+        if html_content is None:
+            return
+
+        base_name = os.path.splitext(os.path.basename(file_path))[0]
+        slug = self._slugify(base_name)
+
+        notes = []
+        QApplication.setOverrideCursor(Qt.WaitCursor)
+        self.h5_status_label.setText("正在上传图片/视频到 OSS，请稍候...")
+        QApplication.processEvents()
+        try:
+            try:
+                cos = CosClient.from_config()
+                html_content, stats = upload_and_replace_media(
+                    html_content, os.path.dirname(file_path), cos, slug
+                )
+                notes.append(f"已上传 {stats['uploaded']} 个媒体到 OSS")
+                if stats["reused"]:
+                    notes.append(f"复用 {stats['reused']} 个已有文件")
+                if stats["missing"]:
+                    notes.append(f"{len(stats['missing'])} 个本地文件缺失，保留原引用")
+                if stats["failed"]:
+                    notes.append(f"{len(stats['failed'])} 个上传失败，保留原引用")
+            except Exception as exc:
+                # OSS 不可用（未配置/网络异常）时退回 base64 内嵌方案
+                try:
+                    html_content = convert_h5(file_path)
+                    notes.append(f"OSS 不可用（{exc}），已改为内嵌媒体")
+                except Exception as conv_exc:
+                    QMessageBox.critical(self, "处理失败", f"无法处理 H5 文件: {conv_exc}")
+                    return
+        finally:
+            QApplication.restoreOverrideCursor()
+
+        title_match = re.search(r"<title[^>]*>(.*?)</title>", html_content, re.IGNORECASE | re.DOTALL)
+        page_title = base_name
+        if title_match and title_match.group(1).strip():
+            page_title = title_match.group(1).strip()
+
+        try:
+            saved_slug = self._save_h5_page(slug, html_content)
         except Exception as e:
             QMessageBox.critical(self, "保存失败", f"H5页面保存失败: {e}")
             return
+
         self.name_input.setText(page_title)
         self.desc_input.setPlainText(f"静态H5页面: {base_name}")
-        self.url_input.setText(f"https://hwthuiwentong.com/api/tools/h5/{slug}")
-        self.h5_status_label.setText(f"<span style='color:#00ff41'>H5页已保存，slug={slug}</span>")
+        self.url_input.setText(f"https://hwthuiwentong.com/api/tools/h5/{saved_slug}")
+
+        summary = f"H5页已保存，slug={saved_slug}"
+        if notes:
+            summary += "；" + "，".join(notes)
+        has_issue = any(("失败" in n) or ("缺失" in n) for n in notes)
+        color = "#ffab00" if has_issue else "#00ff41"
+        self.h5_status_label.setText(f"<span style='color:{color}'>{summary}</span>")
 
     def _show_context_menu(self, pos):
         item = self.table.itemAt(pos)
