@@ -7,7 +7,7 @@ from PySide6.QtWidgets import (
 )
 from PySide6.QtCore import Qt
 from app.convert_h5 import convert_h5, upload_and_replace_media
-from app.cos.cos_client import CosClient
+from app.cos.media_upload import get_cos_client, upload_media_file
 from app.validation import validate_tool
 from app.db_manager import DbManager
 import re
@@ -159,33 +159,47 @@ class ToolTab(QWidget):
         base_name = os.path.splitext(os.path.basename(file_path))[0]
         slug = self._slugify(base_name)
 
-        notes = []
-        QApplication.setOverrideCursor(Qt.WaitCursor)
-        self.h5_status_label.setText("正在上传图片/视频到 OSS，请稍候...")
-        QApplication.processEvents()
+        # 1) OSS 必须先可用，否则明确提示，不再静默改用 base64 内嵌
         try:
-            try:
-                cos = CosClient.from_config()
-                html_content, stats = upload_and_replace_media(
-                    html_content, os.path.dirname(file_path), cos, slug
+            cos = get_cos_client()
+        except Exception as exc:
+            msg = (
+                "腾讯云 OSS 未配置，无法上传 H5 中的图片/视频。\n\n"
+                f"缺少配置文件或配置无效：manager/app/cos/config.json\n"
+                "请创建该文件（内容如下）后重试：\n"
+                '{\n  "SecretId": "你的SecretId",\n  "SecretKey": "你的SecretKey"\n}\n\n'
+                f"详细错误：{type(exc).__name__}: {exc}"
+            )
+            reply = QMessageBox.question(
+                self, "OSS 未配置",
+                msg + "\n\n是否仍要以 base64 内嵌方式保存该 H5（不推荐）？",
+                QMessageBox.Yes | QMessageBox.No,
+                QMessageBox.No,
+            )
+            if reply != QMessageBox.Yes:
+                self.h5_status_label.setText(
+                    "<span style='color:#ff1744'>H5 导入已取消：OSS 未配置</span>"
                 )
-                notes.append(f"已上传 {stats['uploaded']} 个媒体到 OSS")
-                if stats["reused"]:
-                    notes.append(f"复用 {stats['reused']} 个已有文件")
-                if stats["missing"]:
-                    notes.append(f"{len(stats['missing'])} 个本地文件缺失，保留原引用")
-                if stats["failed"]:
-                    notes.append(f"{len(stats['failed'])} 个上传失败，保留原引用")
-            except Exception as exc:
-                # OSS 不可用（未配置/网络异常）时退回 base64 内嵌方案
-                try:
-                    html_content = convert_h5(file_path)
-                    notes.append(f"OSS 不可用（{exc}），已改为内嵌媒体")
-                except Exception as conv_exc:
-                    QMessageBox.critical(self, "处理失败", f"无法处理 H5 文件: {conv_exc}")
-                    return
-        finally:
-            QApplication.restoreOverrideCursor()
+                return
+            try:
+                html_content = convert_h5(file_path)
+            except Exception as conv_exc:
+                QMessageBox.critical(self, "处理失败", f"无法处理 H5 文件: {conv_exc}")
+                return
+            stats = {"uploaded": 0, "failed": [], "missing": []}
+        else:
+            # 2) 上传 H5 内全部媒体（与文章 markdown 上传共用同一套 OSS 工具）
+            QApplication.setOverrideCursor(Qt.WaitCursor)
+            self.h5_status_label.setText("正在上传图片/视频到 OSS，请稍候...")
+            QApplication.processEvents()
+            try:
+                html_content, stats = upload_and_replace_media(
+                    html_content,
+                    os.path.dirname(file_path),
+                    upload_fn=lambda p: upload_media_file(p, cos),
+                )
+            finally:
+                QApplication.restoreOverrideCursor()
 
         title_match = re.search(r"<title[^>]*>(.*?)</title>", html_content, re.IGNORECASE | re.DOTALL)
         page_title = base_name
@@ -202,12 +216,26 @@ class ToolTab(QWidget):
         self.desc_input.setPlainText(f"静态H5页面: {base_name}")
         self.url_input.setText(f"https://hwthuiwentong.com/api/tools/h5/{saved_slug}")
 
-        summary = f"H5页已保存，slug={saved_slug}"
-        if notes:
-            summary += "；" + "，".join(notes)
-        has_issue = any(("失败" in n) or ("缺失" in n) for n in notes)
-        color = "#ffab00" if has_issue else "#00ff41"
+        uploaded = stats.get("uploaded", 0)
+        failed = stats.get("failed", [])
+        missing = stats.get("missing", [])
+        parts = [f"已上传 {uploaded} 个媒体到 OSS"]
+        if failed:
+            parts.append(f"{len(failed)} 个上传失败（保留原引用）")
+        if missing:
+            parts.append(f"{len(missing)} 个本地文件缺失（保留原引用）")
+        summary = f"H5页已保存，slug={saved_slug}；" + "，".join(parts)
+        if failed:
+            summary += "。失败示例：" + "；".join(failed[:3])
+        color = "#ffab00" if (failed or missing) else "#00ff41"
         self.h5_status_label.setText(f"<span style='color:{color}'>{summary}</span>")
+
+        if failed:
+            QMessageBox.warning(
+                self, "部分媒体上传失败",
+                "以下引用未能上传到 OSS，页面中保留了原链接：\n\n"
+                + "\n".join(failed[:10]),
+            )
 
     def _show_context_menu(self, pos):
         item = self.table.itemAt(pos)

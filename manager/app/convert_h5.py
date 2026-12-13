@@ -119,14 +119,12 @@ def convert_h5(h5_path:str, out_name = None) -> str:
         return result
 
 # ---------------------------------------------------------------------------
-# OSS (Tencent COS) pipeline: upload local images/videos and replace refs
+# OSS pipeline: upload local images/videos via the shared media uploader
 # ---------------------------------------------------------------------------
 
 from urllib.parse import quote, unquote
 
-H5_IMAGE_EXTS = {".png", ".jpg", ".jpeg", ".gif", ".webp", ".svg", ".ico", ".bmp", ".avif"}
-H5_VIDEO_EXTS = {".mp4", ".webm", ".ogv", ".mov", ".m4v", ".mkv", ".avi"}
-H5_AUDIO_EXTS = {".mp3", ".wav", ".ogg", ".m4a", ".flac", ".aac"}
+from app.cos.media_upload import MEDIA_EXTS, upload_media_file
 
 REMOTE_PREFIXES = (
     "http://", "https://", "//", "data:", "blob:",
@@ -134,35 +132,29 @@ REMOTE_PREFIXES = (
 )
 
 
-def _media_folder(ext: str) -> str | None:
-    """Map a file extension to the COS sub folder name."""
-    if ext in H5_IMAGE_EXTS:
-        return "pictures"
-    if ext in H5_VIDEO_EXTS:
-        return "movies"
-    if ext in H5_AUDIO_EXTS:
-        return "music"
-    return None
+def upload_and_replace_media(html: str, root_dir, upload_fn=None):
+    """Upload local images/videos referenced by the H5 page and rewrite links.
 
+    Every local ``src`` / ``href`` / ``poster`` / ``data-src`` /
+    ``data-original`` attribute, ``srcset`` entry and CSS ``url(...)``
+    reference pointing to a media file is uploaded through ``upload_fn``
+    (defaults to the shared markdown/media uploader), then the reference is
+    replaced with the returned public OSS URL.
 
-def upload_and_replace_media(html: str, root_dir, cos, slug: str):
-    """Upload local images/videos referenced by the H5 page to COS.
-
-    All local ``src`` / ``href`` / ``poster`` / ``srcset`` attributes and CSS
-    ``url(...)`` references pointing to image/video/audio files are uploaded
-    to ``h5/<slug>/<pictures|movies|music>/<filename>`` on COS, then the
-    references are rewritten to the public COS URLs. Remote / data: / anchor
-    references are left untouched.
+    Remote URLs, ``data:`` URIs and non-media files are left untouched.
 
     Args:
         html: H5 网页内容
         root_dir: H5 文件所在目录（用于解析相对路径）
-        cos: CosClient 实例
-        slug: H5 页面 slug，用于 COS 路径分组
+        upload_fn: callable(local_path) -> url or None; 默认用公共 OSS 上传器
 
     Returns:
-        (new_html, stats) - stats 含 uploaded / reused / missing / failed
+        (new_html, stats) - stats = {uploaded, reused, missing, failed}
     """
+    if upload_fn is None:
+        def upload_fn(p):
+            return upload_media_file(p)
+
     root_dir = Path(root_dir).resolve()
     cache: dict[str, str] = {}
     stats = {"uploaded": 0, "reused": 0, "missing": [], "failed": []}
@@ -187,28 +179,6 @@ def upload_and_replace_media(html: str, root_dir, cos, slug: str):
             return None, True
         return (p if p.is_file() else None), True
 
-    def _public_url(key: str) -> str:
-        # percent-encode spaces / non-ASCII chars for a strictly valid URL
-        return quote(cos.get_file_url(key), safe=":/")
-
-    def _upload(path: Path):
-        folder = _media_folder(path.suffix.lower())
-        if folder is None:
-            return None
-        key = f"h5/{slug}/{folder}/{path.name}"
-        try:
-            if cos.file_exists(key):
-                stats["reused"] += 1
-                return _public_url(key)
-            result = cos.upload_file(str(path), key)
-            if result.success:
-                stats["uploaded"] += 1
-                return _public_url(key)
-            stats["failed"].append(f"{path.name}: {result.message}")
-        except Exception as exc:  # network / credential errors
-            stats["failed"].append(f"{path.name}: {exc}")
-        return None
-
     def replace_ref(ref: str) -> str:
         if ref in cache:
             return cache[ref]
@@ -216,27 +186,38 @@ def upload_and_replace_media(html: str, root_dir, cos, slug: str):
         if path is None:
             if looked_local:
                 cleaned = unquote(ref.split("#", 1)[0].split("?", 1)[0])
-                if _media_folder(Path(cleaned).suffix.lower()):
+                if Path(cleaned).suffix.lower() in MEDIA_EXTS:
                     stats["missing"].append(ref)
             cache[ref] = ref
             return ref
-        url = _upload(path)
-        cache[ref] = url or ref
+        url = upload_fn(str(path))
+        if url:
+            stats["uploaded"] += 1
+            cache[ref] = quote(url, safe=":/%")
+        else:
+            stats["failed"].append(ref)
+            cache[ref] = ref
         return cache[ref]
 
+    # quoted or unquoted attribute values
     attr_re = re.compile(
-        r"(\b(?:src|href|poster|data-src|data-original)\s*=\s*)([\"'])([^\"']*)\2",
+        r"(\b(?:src|href|poster|data-src|data-original|background)\s*=\s*)"
+        r"(?:[\"']([^\"']*)[\"']|([^\s\"'>]+))",
         re.IGNORECASE,
     )
     srcset_re = re.compile(r"(\bsrcset\s*=\s*)([\"'])([^\"']*)\2", re.IGNORECASE)
     css_url_re = re.compile(r"url\(\s*([\"']?)([^)\"']+)\1\s*\)", re.IGNORECASE)
 
     def attr_sub(match):
-        prefix, quote, value = match.group(1), match.group(2), match.group(3)
-        return f"{prefix}{quote}{replace_ref(value)}{quote}"
+        prefix = match.group(1)
+        if match.group(2) is not None:
+            raw = match.group(0)
+            quote_char = raw[len(prefix):len(prefix) + 1]  # '"' or "'"
+            return f"{prefix}{quote_char}{replace_ref(match.group(2))}{quote_char}"
+        return f"{prefix}{replace_ref(match.group(3))}"
 
     def srcset_sub(match):
-        prefix, quote, value = match.group(1), match.group(2), match.group(3)
+        prefix, quote_char, value = match.group(1), match.group(2), match.group(3)
         parts = []
         for item in value.split(","):
             item = item.strip()
@@ -245,11 +226,11 @@ def upload_and_replace_media(html: str, root_dir, cos, slug: str):
             bits = item.split(None, 1)
             bits[0] = replace_ref(bits[0])
             parts.append(" ".join(bits))
-        return f"{prefix}{quote}{', '.join(parts)}{quote}"
+        return f"{prefix}{quote_char}{', '.join(parts)}{quote_char}"
 
     def css_sub(match):
-        quote, value = match.group(1), match.group(2)
-        return f"url({quote}{replace_ref(value)}{quote})"
+        quote_char, value = match.group(1), match.group(2)
+        return f"url({quote_char}{replace_ref(value)}{quote_char})"
 
     html = attr_re.sub(attr_sub, html)
     html = srcset_re.sub(srcset_sub, html)

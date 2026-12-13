@@ -9,7 +9,6 @@ from PySide6.QtCore import Qt
 
 from app.validation import validate_media
 from app.db_manager import DbManager
-from app.cos.cos_client import CosClient
 
 MEDIA_TYPES = [
     ("music", "♫ 音乐"),
@@ -219,40 +218,9 @@ class MediaTab(QWidget):
         return quote(file_path.replace("\\", "/"), safe="/")
 
     def _upload_to_cos(self, file_path: str) -> str | None:
-        """Upload a local file to Tencent Cloud COS and return its public URL.
-
-        Args:
-            file_path: 本地文件路径
-
-        Returns:
-            COS 公开访问 URL，上传失败则返回 None
-        """
-        import os
-        try:
-            cos = CosClient.from_config()
-            base_name = os.path.basename(file_path)
-            # Determine media subfolder from file extension
-            ext = os.path.splitext(base_name)[1].lower()
-            image_exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
-            music_exts = {".mp3", ".wav", ".flac"}
-            video_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm"}
-            if ext in music_exts:
-                folder = "music"
-            elif ext in video_exts:
-                folder = "movies"
-            else:
-                folder = "pictures"
-
-            cos_key = f"media/{folder}/{base_name}"
-            result = cos.upload_file(file_path, cos_key)
-            if result.success:
-                return cos.get_file_url(cos_key)
-            else:
-                print(f"COS upload failed: {result.message}")
-                return None
-        except Exception as e:
-            print(f"COS upload error: {e}")
-            return None
+        """Upload a local file to COS via the shared media uploader."""
+        from app.cos.media_upload import upload_media_file
+        return upload_media_file(file_path)
 
     def _create_thumbnail(self, file_path: str, max_size: int = 400) -> str | None:
         """Generate a thumbnail image next to the original file. Returns thumbnail path or None."""

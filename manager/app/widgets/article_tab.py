@@ -9,7 +9,6 @@ from PySide6.QtCore import Qt
 
 from app.validation import validate_article
 from app.db_manager import DbManager
-from app.cos.cos_client import CosClient
 import re
 
 CATEGORIES = ["Tech", "Architecture", "Life", "Review", "General"]
@@ -256,40 +255,9 @@ class ArticleTab(QWidget):
         return None
 
     def _upload_single_to_cos(self, file_path: str) -> str | None:
-        """Upload a single media file to COS and return its public URL."""
-        import os
-        try:
-            cos = CosClient.from_config()
-            base_name = os.path.basename(file_path)
-            ext = os.path.splitext(base_name)[1].lower()
-
-            image_exts = {".jpg", ".jpeg", ".png", ".gif", ".webp"}
-            music_exts = {".mp3", ".wav", ".flac"}
-            video_exts = {".mp4", ".mkv", ".avi", ".mov", ".webm"}
-
-            if ext in music_exts:
-                folder = "music"
-            elif ext in video_exts:
-                folder = "movies"
-            else:
-                folder = "pictures"
-
-            cos_key = f"media/{folder}/{base_name}"
-
-            # Skip upload if file already exists on COS
-            if cos.file_exists(cos_key):
-                print(f"COS already exists, skip upload: {cos_key}")
-                return cos.get_file_url(cos_key)
-
-            result = cos.upload_file(file_path, cos_key)
-            if result.success:
-                return cos.get_file_url(cos_key)
-            else:
-                print(f"COS upload failed: {result.message}")
-                return None
-        except Exception as e:
-            print(f"COS upload error: {e}")
-            return None
+        """Upload a single media file to COS via the shared media uploader."""
+        from app.cos.media_upload import upload_media_file
+        return upload_media_file(file_path)
 
     def _submit(self):
         title = self.title_input.text()
