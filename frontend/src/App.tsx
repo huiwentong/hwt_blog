@@ -63,24 +63,26 @@ function App() {
     <div className="scanlines min-h-screen flex flex-col">
       <Navbar currentPage={page} onNavigate={navigate} />
       <MusicPlayer />
-      <main className={page === "home" ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-4 py-8"}>
+      <main className={page === "home" ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-4 py-5 md:py-8"}>
         {renderPage()}
       </main>
-      <footer className="border-t border-dark-500 bg-dark-900/80 py-4 text-center text-sm text-gray-300">
-        <span className="text-accent">?</span>惠文通的技术分享 HWT BLOG v1.0 — Built with
+      <footer className="border-t border-dark-500 bg-dark-900/80 px-3 py-4 text-center text-xs md:text-sm text-gray-300">
+        惠文通的技术分享 HWT BLOG v1.0 — Built with
         React + FastAPI &nbsp;|&nbsp; <span className="text-accent">_</span>
         <div className="mt-2 flex flex-wrap justify-center items-center gap-2">
           <a href="https://beian.miit.gov.cn/" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-accent transition-colors duration-200">
             京ICP备2026044069号-1
-          </a>&nbsp;&nbsp;
-          <img
-            src={beianIcon}
-            alt="公安备案图标"
-            className="w-4 h-4"
-          />
-          <a href="https://beian.mps.gov.cn/#/query/webSearch" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-accent transition-colors duration-200">
-            京公网安备11010502062039号
           </a>
+          <span className="flex items-center gap-1">
+            <img
+              src={beianIcon}
+              alt="公安备案图标"
+              className="w-4 h-4"
+            />
+            <a href="https://beian.mps.gov.cn/#/query/webSearch" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-accent transition-colors duration-200">
+              京公网安备11010502062039号
+            </a>
+          </span>
         </div>
       </footer>
     </div>

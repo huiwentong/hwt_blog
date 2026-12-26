@@ -51,7 +51,7 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
     <div>
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <span className="text-accent font-mono text-lg">? ARTICLES</span>
+        <span className="text-accent font-mono text-lg">❯ ARTICLES</span>
         <div className="flex-1 h-px bg-dark-700" />
         <span className="text-xs text-gray-600 font-mono">{articles.length} posts</span>
       </div>
@@ -62,15 +62,15 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
           <span className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-600 font-mono text-xs">$</span>
           <input
             type="text"
-            placeholder="grep title / content / tags..."
+            placeholder="搜索标题、内容或标签"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            className="w-full bg-dark-900 border border-dark-600 rounded pl-8 pr-3 py-2 text-xs font-mono text-gray-300 placeholder-gray-700 focus:outline-none focus:border-accent transition-colors"
+            className="w-full bg-dark-900 border border-dark-600 rounded pl-8 pr-12 py-2 text-xs font-mono text-gray-300 placeholder-gray-700 focus:outline-none focus:border-accent transition-colors"
           />
           {search && (
             <button
               onClick={() => setSearch("")}
-              className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-400 text-xs"
+              aria-label="清除搜索" className="absolute w-11 right-0 top-1/2 -translate-y-1/2 text-gray-600 hover:text-gray-400 text-xs"
             >
               x
             </button>
@@ -79,11 +79,11 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
       </div>
 
       {/* Category filter pills */}
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        <span className="text-[10px] text-gray-600 font-mono mr-1">// filter:</span>
+      <div className="filter-row flex flex-wrap items-center gap-2 mb-6">
+        <button aria-pressed={!category} className="md:hidden rounded border border-dark-600 px-3 aria-pressed:text-accent aria-pressed:border-accent" onClick={() => setCategory("")}>全部</button>
         {allCategories.map((cat) => (
           <button
-            key={cat}
+            key={cat} aria-pressed={category === cat}
             onClick={() => handleCategoryClick(cat)}
             className={`px-2.5 py-1 text-[11px] font-mono rounded border transition-all ${
               category === cat
@@ -97,7 +97,7 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
         {category && (
           <button
             onClick={() => setCategory("")}
-            className="text-[10px] text-gray-600 font-mono hover:text-gray-400 ml-1"
+            className="hidden md:block text-[10px] text-gray-600 font-mono hover:text-gray-400 ml-1"
           >
             // clear
           </button>
@@ -115,7 +115,7 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
           <p className="text-gray-600 font-mono text-sm">// No articles found</p>
         </div>
       ) : (
-        <div className="relative pl-2">
+        <div className="relative md:pl-2">
           {articles.map((article, i) => (
             <ArticleCard
               key={article.id}

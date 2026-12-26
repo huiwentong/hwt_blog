@@ -1,5 +1,3 @@
-import { useState } from "react";
-
 type Page = "home" | "articles" | "article" | "tool" | "my" | "about";
 
 interface NavbarProps {
@@ -7,13 +5,13 @@ interface NavbarProps {
   onNavigate: (page: Page) => void;
 }
 
-const navItems: { key: Page; label: string; icon: string }[] = [
-  { key: "home", label: "HOME", icon: "?" },
-  { key: "articles", label: "ARTICLE", icon: "≡" },
-  { key: "tool", label: "TOOL", icon: "?" },
-  { key: "my", label: "MY", icon: "?" },
-  { key: "about", label: "ABOUT", icon: "?" },
-];
+const navItems = [
+  { key: "home", label: "HOME", title: "首页", path: "M3 10 12 3l9 7v11h-6v-7H9v7H3Z" },
+  { key: "articles", label: "ARTICLE", title: "文章", path: "M5 3h14v18H5z M9 8h6M9 12h6M9 16h4" },
+  { key: "tool", label: "TOOL", title: "工具", path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M17.5 14v7M14 17.5h7" },
+  { key: "my", label: "MY", title: "空间", path: "M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M16 8h.1" },
+  { key: "about", label: "ABOUT", title: "关于", path: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0" },
+] as const;
 
 const LOGO_STYLES = `
 @keyframes logo-bounce {
@@ -41,7 +39,7 @@ const LOGO_STYLES = `
 `;
 
 export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
-  const [menuOpen, setMenuOpen] = useState(false);
+  const activePage = currentPage === "article" ? "articles" : currentPage;
 
   const handleLogoClick = (e: React.MouseEvent<HTMLButtonElement>) => {
     const btn = e.currentTarget;
@@ -54,7 +52,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
   return (
     <>
       <style>{LOGO_STYLES}</style>
-      <header className="sticky top-0 z-50 bg-dark-950/90 backdrop-blur-md border-b border-dark-700">
+      <header className="sticky top-0 z-50 bg-dark-950/90 md:backdrop-blur-md max-md:bg-dark-950 border-b border-dark-700">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           {/* Logo */}
           <button
@@ -91,64 +89,26 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             </span>
           </button>
 
-          {/* Desktop Nav */}
-          <nav className="hidden md:flex items-center gap-1">
-            {navItems.map((item) => {
-              const isActive =
-                currentPage === item.key ||
-                (item.key === "articles" &&
-                  (currentPage === "article" || currentPage === "articles"));
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => onNavigate(item.key)}
-                  className={`px-3 py-2 text-sm font-mono tracking-wider transition-all duration-200 rounded ${
-                    isActive
-                      ? "text-accent bg-dark-800 neon-border"
-                      : "text-gray-400 hover:text-gray-200 hover:bg-dark-800/50"
-                  }`}
-                >
-                  <span className="mr-1.5">{item.icon}</span>
-                  {item.label}
-                </button>
-              );
-            })}
+          <span className="mr-auto ml-3 border-l border-dark-600 pl-3 text-sm text-gray-300 md:hidden">
+            技术分享
+          </span>
+          <nav aria-label="主导航" className="site-nav md:max-lg:mr-16">
+            {navItems.map(item => (
+              <button
+                key={item.key}
+                aria-current={activePage === item.key ? "page" : undefined}
+                onClick={() => onNavigate(item.key)}
+                className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 hover:text-gray-100 aria-[current=page]:text-accent"
+              >
+                <svg aria-hidden="true" className="size-5 md:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
+                  <path d={item.path} />
+                </svg>
+                <span className="md:hidden">{item.title}</span>
+                <span className="hidden md:inline">{item.label}</span>
+              </button>
+            ))}
           </nav>
-
-          {/* Mobile hamburger */}
-          <button
-            className="md:hidden text-gray-300 p-2"
-            onClick={() => setMenuOpen(!menuOpen)}
-          >
-            <span className="font-mono text-lg">{menuOpen ? "?" : "?"}</span>
-          </button>
         </div>
-
-        {/* Mobile menu */}
-        {menuOpen && (
-          <div className="md:hidden absolute inset-x-0 top-full border-y border-dark-700 bg-dark-900">
-            {navItems.map((item) => {
-              const isActive = currentPage === item.key;
-              return (
-                <button
-                  key={item.key}
-                  onClick={() => {
-                    onNavigate(item.key);
-                    setMenuOpen(false);
-                  }}
-                  className={`block w-full text-left px-6 py-3 font-mono text-sm tracking-wider ${
-                    isActive
-                      ? "text-accent bg-dark-800"
-                      : "text-gray-400 hover:text-gray-200 hover:bg-dark-800/50"
-                  }`}
-                >
-                  <span className="mr-2">{item.icon}</span>
-                  {item.label}
-                </button>
-              );
-            })}
-          </div>
-        )}
       </header>
     </>
   );

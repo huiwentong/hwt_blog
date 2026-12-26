@@ -23,8 +23,8 @@ export default function Tool() {
 
   return (
     <div>
-      <div className="flex items-center gap-3 mb-8">
-        <span className="text-accent font-mono text-lg">? TOOLS</span>
+      <div className="flex items-center gap-3 mb-4 md:mb-8">
+        <span className="text-accent font-mono text-lg">❯ TOOLS</span>
         <div className="flex-1 h-px bg-dark-700" />
         <span aria-live="polite" className="text-xs text-gray-400 font-mono">
           {(category || query) && `${filteredTools.length} / `}{data ? tools.length : "…"} tools
@@ -38,7 +38,7 @@ export default function Tool() {
       </section>
 
       <div className="flex flex-wrap items-center gap-4 mb-6 font-mono text-xs">
-        <div role="group" aria-label="工具分类" className="flex flex-wrap gap-2 flex-auto">
+        <div role="group" aria-label="工具分类" className="filter-row flex flex-wrap gap-2 flex-auto">
           {["", ...categories].map((cat) => (
             <button
               key={cat}
@@ -51,7 +51,7 @@ export default function Tool() {
             </button>
           ))}
         </div>
-        <label className="flex w-full sm:w-80 items-center gap-2 rounded border border-dark-600 bg-dark-900 px-3 py-2 focus-within:border-accent transition-colors">
+        <label className="max-md:order-first flex w-full md:w-80 items-center gap-2 rounded border border-dark-600 bg-dark-900 px-3 md:py-2 focus-within:border-accent transition-colors">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400">
             <circle cx="10" cy="10" r="7" />
             <path d="m15 15 6 6" />
@@ -103,10 +103,10 @@ export default function Tool() {
               className="terminal-card rounded-lg p-5 hover:border-accent transition-all group"
             >
               <div className="text-2xl mb-3">{tool.icon}</div>
-              <h3 className="text-sm font-bold text-gray-100 mb-2 font-mono group-hover:text-accent transition-colors">
+              <h3 className="text-base md:text-sm font-bold text-gray-100 mb-2 font-mono group-hover:text-accent transition-colors">
                 {tool.name}
               </h3>
-              <p className="text-xs text-gray-500 font-mono leading-relaxed">
+              <p className="text-sm md:text-xs text-gray-500 font-mono leading-relaxed">
                 {tool.description}
               </p>
               <div className="mt-3">

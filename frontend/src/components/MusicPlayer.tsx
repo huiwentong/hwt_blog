@@ -99,7 +99,8 @@ function Waveform({ analyser, isPlaying }: { analyser: AnalyserNode | null; isPl
       for (let i = 0; i < bufLen; i++) {
         const v = data[i] / 128.0;
         const y = (v * canvas.height) / 2;
-        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        if (i === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
         x += sw;
       }
       ctx.stroke();
@@ -131,9 +132,9 @@ export default function MusicPlayer() {
   useEffect(() => {
     const audio = new Audio();
     audio.loop = true;
-    audio.volume = volume;
-    audio.preload = "auto";
-    audio.muted = true;
+    const manual = matchMedia("(width < 48rem), (hover: none)").matches;
+    audio.preload = manual ? "none" : "auto";
+    audio.muted = !manual;
     audioRef.current = audio;
 
     let isCancelled = false;
@@ -163,11 +164,17 @@ export default function MusicPlayer() {
       });
     };
 
-    audio.addEventListener("canplaythrough", tryPlay, { once: true });
-    audio.addEventListener("error", () => { if (!isCancelled) setError(true); setIsLoaded(false); }, { once: true });
+    if (manual) setIsLoaded(true);
+    else audio.addEventListener("canplaythrough", tryPlay, { once: true });
+    audio.addEventListener("error", () => {
+      if (isCancelled) return;
+      setError(true);
+      setIsPlaying(false);
+      setIsLoaded(false);
+    });
 
     audio.src = DEFAULT_MUSIC_URL;
-    audio.load();
+    if (!manual) audio.load();
 
     return () => {
       isCancelled = true;
@@ -229,10 +236,11 @@ export default function MusicPlayer() {
   // ── Error ──
   if (error) {
     return (
-      <div className="fixed top-16 right-4 z-40">
+      <div className="fixed top-1.5 right-4 z-[51] lg:top-16 lg:z-40">
         <button
           onClick={() => {
             setError(false);
+            setIsLoaded(true);
             if (audioRef.current) {
               audioRef.current.src = DEFAULT_MUSIC_URL;
               audioRef.current.load();
@@ -240,7 +248,7 @@ export default function MusicPlayer() {
           }}
           className="px-3 py-2 rounded-lg border border-cyber-red/30 bg-dark-900/80 backdrop-blur-md text-cyber-red text-xs font-mono hover:bg-dark-800 transition-all"
         >
-          ! music_error (retry)
+          <span className="lg:hidden">重试</span><span className="hidden lg:inline">! music_error (retry)</span>
         </button>
       </div>
     );
@@ -249,18 +257,19 @@ export default function MusicPlayer() {
   // ── Render ──
   return (
     <div
-      className="fixed top-16 right-4 z-40"
-      onMouseEnter={() => setIsExpanded(true)}
+      className="fixed top-1.5 right-4 z-[51] lg:top-16 lg:z-40"
+      onMouseEnter={() => { if (window.matchMedia("(hover: hover) and (min-width: 64rem)").matches) setIsExpanded(true); }}
       onMouseLeave={() => { setIsExpanded(false); setShowVolume(false); }}
     >
       <div
-        className={`overflow-hidden transition-all duration-300 ease-out rounded-xl border ${
+        className={`max-lg:max-w-11 overflow-hidden transition-all duration-300 ease-out rounded-xl border ${
           isPlaying ? "border-accent/30" : "border-dark-700"
         } bg-dark-900/80 backdrop-blur-md shadow-lg`}
-        style={{ width: isExpanded ? 228 : 44 }}
+        style={{ width: isExpanded ? 228 : 46 }}
       >
         <div className="flex items-center">
           <button
+            aria-label={isPlaying ? "暂停音乐" : "播放音乐"}
             onClick={togglePlay}
             disabled={!isLoaded}
             className={`shrink-0 w-11 h-11 flex items-center justify-center transition-all duration-200 ${
@@ -283,7 +292,7 @@ export default function MusicPlayer() {
             )}
           </button>
 
-          <div className={`flex flex-col justify-center overflow-hidden transition-all duration-300 ${
+          <div className={`hidden lg:flex flex-col justify-center overflow-hidden transition-all duration-300 ${
             isExpanded ? "opacity-100 w-[184px]" : "opacity-0 w-0"
           }`}>
             <div className="px-2 py-1.5">
@@ -329,7 +338,7 @@ export default function MusicPlayer() {
       </div>
 
       {isLoaded && !isPlaying && (
-        <div className="absolute -bottom-8 right-0 animate-pulse text-[10px] font-mono text-accent/60 whitespace-nowrap pointer-events-none">
+        <div className="hidden lg:block absolute -bottom-8 right-0 animate-pulse text-[10px] font-mono text-accent/60 whitespace-nowrap pointer-events-none">
           ♫ click to play
         </div>
       )}

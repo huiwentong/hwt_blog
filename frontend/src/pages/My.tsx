@@ -127,7 +127,7 @@ export default function My() {
         <div className="flex-1 h-px bg-dark-700" />
       </div>
 
-      <section className="mb-8">
+      <section className="mb-4 md:mb-8">
         <p className="text-gray-500 font-mono text-xs leading-relaxed">
           &gt; 音乐、照片、电影——那些塑造我的碎片。
         </p>
@@ -147,7 +147,7 @@ export default function My() {
 
           <input
             type="text"
-            placeholder="search my space..."
+            placeholder="搜索音乐、照片或电影"
             value={mediaSearch}
             onChange={(e) => setMediaSearch(e.target.value)}
             className="flex-1 bg-transparent px-3 py-2.5 text-xs font-mono text-gray-200 placeholder-gray-700 focus:outline-none transition-all duration-300 group-hover:placeholder-gray-600 group-focus-within:placeholder-accent/40"
@@ -162,7 +162,7 @@ export default function My() {
                 setInitialLoading(true);
                 fetchMedia(1, filter, false);
               }}
-              className="mr-2 w-5 h-5 flex items-center justify-center rounded-full text-gray-600 hover:text-accent hover:bg-dark-700 transition-all duration-200 text-[10px] group-active:scale-75"
+              className="mr-1 w-10 h-10 flex items-center justify-center rounded-full text-gray-600 hover:text-accent hover:bg-dark-700 transition-all duration-200 text-[10px] group-active:scale-75"
             >
               &#x2715;
             </button>
@@ -178,7 +178,7 @@ export default function My() {
         </div>
       </div>
 
-      <div className="flex flex-wrap gap-2 mb-6">
+      <div className="grid grid-cols-4 md:flex md:flex-wrap gap-2 mb-6">
         {filters.map((f) => (
           <button
             key={f.key}
@@ -191,13 +191,14 @@ export default function My() {
               setMedia([]);
               setInitialLoading(true);
             }}
-            className={`px-3 py-1.5 text-xs font-mono rounded border transition-all ${
+            className={`md:px-3 py-1.5 text-xs font-mono rounded border transition-all ${
               filter === f.key
                 ? "text-accent border-accent bg-dark-800"
                 : "text-gray-500 border-dark-700 hover:text-gray-300 hover:border-dark-600"
             }`}
           >
-            {f.label}
+            <span className="md:hidden">{{ all: "全部", music: "音乐", photo: "照片", movie: "电影" }[f.key]}</span>
+            <span className="hidden md:inline">{f.label}</span>
           </button>
         ))}
       </div>
@@ -227,7 +228,7 @@ export default function My() {
                   key={item.id}
                   className={`masonry-item ${sc}`}
                   onClick={() => setSelected(item)}
-                  onMouseEnter={() => setHoveredId(item.id)}
+                  onMouseEnter={() => { if (matchMedia("(hover: hover)").matches) setHoveredId(item.id); }}
                   onMouseLeave={() => setHoveredId(null)}
                 >
                   <div className="w-full h-full relative rounded-lg overflow-hidden bg-dark-800 terminal-card">
@@ -250,16 +251,14 @@ export default function My() {
                       </div>
                     )}
 
-                    {vidPreview && (
+                    {vidPreview && isHovered && (
                       <video
                         src={previewUrl(item.url)}
                         muted
                         autoPlay
                         loop
                         playsInline
-                        className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-300 ${
-                          isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
-                        }`}
+                        className="absolute inset-0 w-full h-full object-cover pointer-events-none"
                         onError={() => setFailedPreviews(prev => new Set(prev).add(item.id))}
                       />
                     )}
@@ -307,14 +306,15 @@ export default function My() {
 
       {selected && (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 backdrop-blur-sm"
+          role="dialog" aria-modal="true" aria-label={selected.title}
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-black/70 backdrop-blur-sm"
           onClick={() => setSelected(null)}
         >
           <div
-            className="terminal-card rounded-lg w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto"
+            className="terminal-card rounded-lg w-full max-w-2xl mx-4 max-h-[90dvh] overflow-y-auto overscroll-contain"
             onClick={(e) => e.stopPropagation()}
           >
-            <div className="flex items-center justify-between p-4 border-b border-dark-700">
+            <div className="sticky top-0 z-10 bg-dark-900 flex items-center justify-between px-4 py-2 border-b border-dark-700">
               <div className="flex items-center gap-2">
                 <span className="text-2xl">{typeIcons[selected.type] || "◇"}</span>
                 <span className="text-xs text-accent font-mono">// detail</span>
@@ -323,7 +323,7 @@ export default function My() {
                 onClick={() => setSelected(null)}
                 className="text-gray-500 hover:text-gray-300 font-mono text-sm px-2 py-1 border border-dark-600 rounded hover:border-accent transition-all"
               >
-                $ close()
+                关闭 ×
               </button>
             </div>
 
@@ -336,7 +336,7 @@ export default function My() {
               )}
               {(selected.type === "movie" || (selected.url && isVideo(selected.url))) && (
                 <div className="w-full">
-                  <video controls autoPlay className="w-full max-h-[60vh] object-contain bg-black" src={selected.url} />
+                  <video controls playsInline autoPlay className="w-full max-h-[60vh] object-contain bg-black" src={selected.url} />
                 </div>
               )}
               {selected.type === "photo" && selected.cover && !isVideo(selected.url || "") && (

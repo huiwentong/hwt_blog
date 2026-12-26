@@ -122,16 +122,15 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
       <div className="flex-1 min-w-0">
         <button
           onClick={onBack}
-          className="flex items-center gap-1 text-sm text-gray-500 hover:text-accent font-mono mb-6 transition-colors"
+          className="flex items-center gap-1 text-sm text-gray-500 hover:text-accent font-mono mb-2 md:mb-6 transition-colors"
         >
-          ← $ go_back()
+          ← 返回文章列表
         </button>
 
-        <article className="terminal-card rounded-lg p-6 md:p-8">
+        <article className="terminal-card rounded-lg p-4 md:p-8">
           {/* Header */}
           <div className="mb-6">
-            <div className="flex items-center gap-3 text-xs text-gray-500 font-mono mb-3">
-              <span className="text-accent">?</span>
+            <div className="flex flex-wrap items-center gap-3 text-xs text-gray-500 font-mono mb-3">
               <span>{article.created_at?.split("T")[0]}</span>
               <span className="text-dark-600">|</span>
               <span className="text-neon-blue">{article.category}</span>
@@ -143,8 +142,8 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
 
             <p className="text-gray-400 text-sm leading-relaxed mb-4">{article.summary}</p>
 
-            <div className="flex flex-wrap items-center gap-3 text-xs font-mono">
-              <div className="flex gap-1.5 flex-wrap">
+            <div className="flex flex-wrap items-center gap-2 text-xs font-mono">
+              <div className="flex max-md:w-full gap-1.5 flex-wrap">
                 {article.tags?.map((tag) => (
                   <span
                     key={tag}
@@ -154,10 +153,10 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
                   </span>
                 ))}
               </div>
+              <span className="hidden md:inline text-dark-600">|</span>
+              <span className="text-gray-500">{article.author}</span>
               <span className="text-dark-600">|</span>
-              <span className="text-gray-500">?? {article.author}</span>
-              <span className="text-dark-600">|</span>
-              <span className="text-gray-500">?? {article.views}</span>
+              <span className="text-gray-500">{article.views} 阅读</span>
             </div>
           </div>
 
@@ -192,7 +191,7 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
           <div className="border-t border-dark-700 my-6" />
 
           {/* Previous / Next Navigation */}
-          <nav className="flex items-stretch justify-between gap-3 sm:gap-4">
+          <nav className="flex flex-col sm:flex-row items-stretch justify-between gap-3 sm:gap-4">
             {adjacent.next ? (
               <button
                 onClick={() => {
@@ -286,9 +285,9 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
                     </div>
                     <p className="text-xs text-gray-400 font-mono">{c.content}</p>
                     <div className="flex items-center gap-2 text-[10px] text-gray-600 font-mono mt-1.5">
-                      {c.ip_address && <span>?? {c.ip_address}</span>}
-                      {os !== "Unknown" && <span>?? {os}</span>}
-                      {browser !== "Unknown" && <span>?? {browser}</span>}
+                      {c.ip_address && <span>{c.ip_address}</span>}
+                      {os !== "Unknown" && <span>{os}</span>}
+                      {browser !== "Unknown" && <span>{browser}</span>}
                     </div>
                   </div>
                 );
@@ -301,13 +300,13 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
             <div className="text-xs text-gray-500 font-mono mb-3">// leave a comment</div>
             <input
               type="text"
-              placeholder="your alias..."
+              placeholder="昵称"
               value={newAuthor}
               onChange={(e) => setNewAuthor(e.target.value)}
               className="w-full bg-dark-800 border border-dark-600 rounded px-3 py-2 text-xs font-mono text-gray-200 placeholder-gray-600 focus:outline-none focus:border-accent mb-2"
             />
             <textarea
-              placeholder="your thoughts..."
+              placeholder="写下评论…"
               value={newComment}
               onChange={(e) => setNewComment(e.target.value)}
               rows={3}
@@ -337,7 +336,7 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
       </div>
 
       {/* Sidebar */}
-      <div className="w-full lg:w-72 shrink-0 sticky top-24 self-start">
+      <div className="w-full lg:w-72 shrink-0 lg:sticky top-24 self-start">
         <Sidebar type="article" articleId={id} content={article.content} onArticleClick={(newId) => { window.scrollTo({ top: 0, behavior: "instant" }); onNavigate("article", newId); }} />
       </div>
     </div>

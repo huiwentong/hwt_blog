@@ -1,5 +1,5 @@
 import { api } from "../api";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import type { SiteInfo, ArticleMeta, Comment } from "../types";
 
 interface TocItem {
@@ -41,7 +41,7 @@ export default function Sidebar({ type, articleId, content, onCategoryClick, onA
   const [recentArticles, setRecentArticles] = useState<ArticleMeta[]>([]);
   const [activeHeading, setActiveHeading] = useState("");
   const [scrollProgress, setScrollProgress] = useState(0);
-  const toc = content ? parseToc(content) : [];
+  const toc = useMemo(() => content ? parseToc(content) : [], [content]);
 
   useEffect(() => {
     if (type === "site") {

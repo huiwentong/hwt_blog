@@ -49,10 +49,10 @@ export default function About() {
         </p>
       </div>
 
-      <div className="terminal-card rounded-lg p-6 md:p-8 min-h-[300px]">
-        <div className="text-xs md:text-sm text-gray-400 font-mono leading-relaxed whitespace-pre-wrap">
+      <div className="terminal-card rounded-lg p-4 md:p-8 min-h-[300px]">
+        <div className="text-sm text-gray-400 font-mono leading-relaxed whitespace-pre-wrap">
           {easterEgg.map((line, i) => (
-            <div key={i} className="relative">
+            <div key={i} className={line.includes("─") || line.includes("│") ? "relative text-xs" : "relative"}>
               <span className={i >= lineIndex ? "invisible" : line.startsWith('> "') ? "text-neon-purple" : /HWT|STATUS|ARCH|UPTIME/.test(line) ? "text-accent" : ""}>
                 {line}
               </span>
