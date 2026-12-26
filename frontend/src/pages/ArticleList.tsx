@@ -1,47 +1,47 @@
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect } from "react";
 import { api } from "../api";
 import type { ArticleMeta } from "../types";
 import ArticleCard from "../components/ArticleCard";
 
 interface ArticleListProps {
+  initialArticles: ArticleMeta[] | null;
   onNavigate: (page: "home" | "articles" | "article" | "tool" | "my" | "about", id?: number) => void;
 }
 
-export default function ArticleList({ onNavigate }: ArticleListProps) {
-  const [articles, setArticles] = useState<ArticleMeta[]>([]);
-  const [loading, setLoading] = useState(true);
+const PAGE_SIZE = 50;
+
+function categoriesFor(items: ArticleMeta[]) {
+  return [...new Set(items.map((item) => item.category))].sort();
+}
+
+export default function ArticleList({ initialArticles, onNavigate }: ArticleListProps) {
+  const [articles, setArticles] = useState(() => initialArticles?.slice(0, PAGE_SIZE) ?? []);
+  const [loading, setLoading] = useState(initialArticles === null);
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
-  const [allCategories, setAllCategories] = useState<string[]>([]);
+  const [allCategories, setAllCategories] = useState(() => categoriesFor(articles));
 
-  const fetchArticles = useCallback(async (cat: string, q: string) => {
-    setLoading(true);
-    try {
-      const data = await api.getArticles(1, 50, cat || undefined, q || undefined);
-      setArticles(data.items);
-      // Collect unique categories from all articles for the filter dropdown
-      if (!cat && !q) {
-        const cats = [...new Set(data.items.map((a) => a.category))].sort();
-        setAllCategories(cats);
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const { items } = await api.getArticles(1, PAGE_SIZE, category || undefined, search || undefined);
+        if (!active) return;
+        setArticles(items);
+        if (!category && !search) setAllCategories(categoriesFor(items));
+      } catch {
+        // Keep the last successful list visible on network errors.
+      } finally {
+        if (active) setLoading(false);
       }
-    } catch {
-      // ignore
-    } finally {
-      setLoading(false);
-    }
-  }, []);
+    };
 
-  useEffect(() => {
-    fetchArticles("", "");
-  }, [fetchArticles]);
-
-  // Debounced search
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      fetchArticles(category, search);
-    }, 300);
-    return () => clearTimeout(timer);
-  }, [category, search, fetchArticles]);
+    const timer = setTimeout(refresh, search ? 300 : 0);
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [category, search]);
 
   const handleCategoryClick = (cat: string) => {
     setCategory(cat === category ? "" : cat);
@@ -106,7 +106,7 @@ export default function ArticleList({ onNavigate }: ArticleListProps) {
 
       {/* Article list */}
       {loading ? (
-        <div className="text-center py-20">
+        <div className="text-center min-h-screen py-20">
           <div className="text-accent font-mono text-sm animate-pulse">$ loading...</div>
         </div>
       ) : articles.length === 0 ? (

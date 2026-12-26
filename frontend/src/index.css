@@ -47,6 +47,10 @@
   scrollbar-color: var(--color-dark-600) transparent;
 }
 
+html {
+  scrollbar-gutter: stable;
+}
+
 body {
   font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", "Consolas",
     "Courier New", monospace;

@@ -3,6 +3,7 @@ import { api } from "../api";
 import type { ArticleMeta, SiteInfo } from "../types";
 
 interface HomeProps {
+  articles: ArticleMeta[];
   onNavigate: (page: "home" | "articles" | "article" | "tool" | "my" | "about", id?: number) => void;
 }
 
@@ -426,15 +427,13 @@ function AnimatedCounter({ target, label }: { target: number; label: string }) {
 }
 
 // ─── Main Home Component ────────────────────────────────────────
-export default function Home({ onNavigate }: HomeProps) {
-  const [articles, setArticles] = useState<ArticleMeta[]>([]);
+export default function Home({ articles, onNavigate }: HomeProps) {
   const [siteInfo, setSiteInfo] = useState<SiteInfo | null>(null);
   // const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [showArticles, setShowArticles] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    api.getArticles(1, 100).then((d) => setArticles(d.items)).catch(() => {});
     api.getSiteInfo().then(setSiteInfo).catch(() => {});
   }, []);
 

@@ -1,4 +1,6 @@
 import { useState, useEffect } from "react";
+import { api } from "./api";
+import type { ArticleMeta } from "./types";
 import Navbar from "./components/Navbar";
 import MusicPlayer from "./components/MusicPlayer";
 import Home from "./pages/Home";
@@ -19,6 +21,17 @@ function App() {
     document.title = "惠文通的技术分享-博客空间";
   }, []);
 
+  const [homeArticles, setHomeArticles] = useState<ArticleMeta[] | null>(null);
+
+  useEffect(() => {
+    if (page !== "home") return;
+    let active = true;
+    api.getArticles(1, 100).then(({ items }) => {
+      if (active) setHomeArticles(items);
+    }).catch(() => {});
+    return () => { active = false; };
+  }, [page]);
+
   const navigate = (p: Page, id?: number) => {
     setPage(p);
     if (id !== undefined) setArticleId(id);
@@ -28,11 +41,11 @@ function App() {
   const renderPage = () => {
     switch (page) {
       case "home":
-        return <Home onNavigate={navigate} />;
+        return <Home articles={homeArticles ?? []} onNavigate={navigate} />;
       case "articles":
-        return <ArticleList onNavigate={navigate} />;
+        return <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
       case "article":
-        return articleId ? <ArticleDetail id={articleId} onBack={() => navigate("articles")} onNavigate={(p, id) => navigate(p as Page, id)} /> : <ArticleList onNavigate={navigate} />;
+        return articleId ? <ArticleDetail id={articleId} onBack={() => navigate("articles")} onNavigate={(p, id) => navigate(p as Page, id)} /> : <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
       case "tool":
         return <Tool />;
       case "my":
@@ -40,7 +53,7 @@ function App() {
       case "about":
         return <About />;
       default:
-        return <Home onNavigate={navigate} />;
+        return <Home articles={homeArticles ?? []} onNavigate={navigate} />;
     }
   };
 
