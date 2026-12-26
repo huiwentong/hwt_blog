@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from "react";
 import { api } from "../api";
+import { mediaPage, MEDIA_PAGE_SIZE } from "../api/pageData";
 import type { MediaItem } from "../types";
 
 type MediaFilter = "all" | "music" | "photo" | "movie";
@@ -30,47 +31,41 @@ function previewUrl(url: string): string {
   return url.slice(0, dot) + "_preview" + url.slice(dot);
 }
 
-const PAGE_SIZE = 20;
-
-const defaultRatios: Record<string, number> = {
-  music: 1,
-  photo: 4 / 3,
-  movie: 16 / 9,
-};
-
-function spanClass(ar: number | undefined, type: string, idx: number): string {
-  const r = ar || defaultRatios[type] || 1;
-  if (r > 2.0) return "grid-span-featured";
-  if (r > 1.5) return "grid-span-wide";
-  if (r < 0.55) return "grid-span-xtall";
-  if (r < 0.75) return "grid-span-tall";
+// Fix spans before image and video decoding so the grid never repacks on load.
+function spanClass(type: string, idx: number): string {
+  if (type === "movie") return "grid-span-wide";
   if (idx > 0 && idx % 4 === 0) return "grid-span-tall";
   if (idx > 0 && idx % 7 === 0) return "grid-span-featured";
   return "";
 }
 
 export default function My() {
-  const [media, setMedia] = useState<MediaItem[]>([]);
+  const [initial] = useState(mediaPage.read);
+  const [media, setMedia] = useState<MediaItem[]>(initial?.items ?? []);
   const [filter, setFilter] = useState<MediaFilter>("all");
   const [mediaSearch, setMediaSearch] = useState("");
   const [selected, setSelected] = useState<MediaItem | null>(null);
   const [hoveredId, setHoveredId] = useState<number | null>(null);
   const [failedPreviews, setFailedPreviews] = useState<Set<number>>(new Set());
   const [page, setPage] = useState(1);
-  const [total, setTotal] = useState(0);
+  const [total, setTotal] = useState(initial?.total ?? 0);
   const [loading, setLoading] = useState(false);
-  const [initialLoading, setInitialLoading] = useState(true);
-  const [aspectRatios, setAspectRatios] = useState<Record<number, number>>({});
+  const [initialLoading, setInitialLoading] = useState(!initial);
+  const requestId = useRef(0);
   const sentinelRef = useRef<HTMLDivElement>(null);
   const loadingRef = useRef(false);
 
   const fetchMedia = useCallback(async (pageNum: number, mediaFilter: MediaFilter, append: boolean, searchQ?: string) => {
-    if (loadingRef.current) return;
+    if (append && loadingRef.current) return;
+    const id = ++requestId.current;
     loadingRef.current = true;
     setLoading(true);
     try {
       const type = mediaFilter === "all" ? undefined : mediaFilter;
-      const res = await api.getMedia(type, pageNum, PAGE_SIZE, searchQ || undefined);
+      const res = !type && pageNum === 1 && !searchQ
+        ? await mediaPage.load()
+        : await api.getMedia(type, pageNum, MEDIA_PAGE_SIZE, searchQ || undefined);
+      if (id !== requestId.current) return;
       if (res && Array.isArray(res.items)) {
         if (append) {
           setMedia(prev => [...prev, ...res.items]);
@@ -83,18 +78,16 @@ export default function My() {
     } catch {
       // ignore
     } finally {
-      setLoading(false);
-      setInitialLoading(false);
-      loadingRef.current = false;
+      if (id === requestId.current) {
+        setLoading(false);
+        setInitialLoading(false);
+        loadingRef.current = false;
+      }
     }
   }, []);
 
   useEffect(() => {
-    setInitialLoading(true);
-    setMedia([]);
-    setPage(1);
-    setAspectRatios({});
-    fetchMedia(1, filter, false); setMediaSearch("");
+    fetchMedia(1, filter, false);
   }, [filter, fetchMedia]);
 
   useEffect(() => {
@@ -124,12 +117,6 @@ export default function My() {
   useEffect(() => {
     if (selected) setHoveredId(null);
   }, [selected]);
-
-  const handleMediaLoad = (id: number, w: number, h: number) => {
-    if (w && h) {
-      setAspectRatios(prev => ({ ...prev, [id]: w / h }));
-    }
-  };
 
   const remaining = total - media.length;
 
@@ -195,7 +182,15 @@ export default function My() {
         {filters.map((f) => (
           <button
             key={f.key}
-            onClick={() => setFilter(f.key)}
+            onClick={() => {
+              if (filter === f.key) return;
+              setMediaSearch("");
+              setFilter(f.key);
+              setPage(1);
+              setTotal(0);
+              setMedia([]);
+              setInitialLoading(true);
+            }}
             className={`px-3 py-1.5 text-xs font-mono rounded border transition-all ${
               filter === f.key
                 ? "text-accent border-accent bg-dark-800"
@@ -208,9 +203,10 @@ export default function My() {
       </div>
 
       {initialLoading ? (
-        <div className="text-center py-20">
-          <div className="text-5xl mb-4 text-dark-600">◌</div>
-          <p className="text-gray-600 font-mono text-sm">// Loading...</p>
+        <div aria-busy="true" className="masonry-grid min-h-screen">
+          {Array.from({ length: 12 }, (_, i) => (
+            <div key={i} className="rounded-lg bg-dark-900" />
+          ))}
         </div>
       ) : media.length === 0 ? (
         <div className="text-center py-20">
@@ -221,8 +217,7 @@ export default function My() {
         <>
           <div className="masonry-grid">
             {media.map((item, idx) => {
-              const ar = aspectRatios[item.id];
-              const sc = spanClass(ar, item.type, idx);
+              const sc = spanClass(item.type, idx);
               const isHovered = hoveredId === item.id && !failedPreviews.has(item.id);
               const vidPreview = item.url && isVideo(item.url);
               const hasCover = !!item.cover;
@@ -245,10 +240,6 @@ export default function My() {
                         className={`w-full h-full object-cover transition-opacity duration-300 ${
                           isHovered && vidPreview ? "opacity-0" : "opacity-100"
                         }`}
-                        onLoad={(e) => {
-                          const img = e.currentTarget;
-                          handleMediaLoad(item.id, img.naturalWidth, img.naturalHeight);
-                        }}
                       />
                     ) : (
                       <div className="w-full h-full flex flex-col items-center justify-center text-dark-600 gap-2">
@@ -270,10 +261,6 @@ export default function My() {
                           isHovered ? "opacity-100" : "opacity-0 pointer-events-none"
                         }`}
                         onError={() => setFailedPreviews(prev => new Set(prev).add(item.id))}
-                        onLoadedMetadata={(e) => {
-                          const v = e.currentTarget;
-                          handleMediaLoad(item.id, v.videoWidth, v.videoHeight);
-                        }}
                       />
                     )}
 

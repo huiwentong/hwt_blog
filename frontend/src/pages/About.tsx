@@ -26,21 +26,14 @@ const easterEgg = [
 ];
 
 export default function About() {
-  const [lines, setLines] = useState<string[]>([]);
   const [lineIndex, setLineIndex] = useState(0);
-  const [isComplete, setIsComplete] = useState(false);
+  const isComplete = lineIndex >= easterEgg.length;
 
   useEffect(() => {
-    if (lineIndex < easterEgg.length) {
-      const timer = setTimeout(() => {
-        setLines((prev) => [...prev, easterEgg[lineIndex]]);
-        setLineIndex((i) => i + 1);
-      }, 200);
-      return () => clearTimeout(timer);
-    } else {
-      setIsComplete(true);
-    }
-  }, [lineIndex]);
+    if (isComplete) return;
+    const timer = setTimeout(() => setLineIndex(i => i + 1), 200);
+    return () => clearTimeout(timer);
+  }, [isComplete, lineIndex]);
 
   return (
     <div className="max-w-2xl mx-auto">
@@ -49,35 +42,31 @@ export default function About() {
         <div className="flex-1 h-px bg-dark-700" />
       </div>
 
-      {!isComplete && (
-        <div className="mb-6 terminal-card rounded-lg p-4">
-          <p className="text-xs text-gray-500 font-mono">
-            $ system_boot_sequence initiated...
-            <span className="animate-pulse text-accent"> _</span>
-          </p>
-        </div>
-      )}
+      <div className="mb-6 terminal-card rounded-lg p-4">
+        <p className="text-xs text-gray-500 font-mono">
+          {isComplete ? "$ system_boot_sequence complete" : "$ system_boot_sequence initiated..."}
+          <span className={isComplete ? "invisible" : "animate-pulse text-accent"}> _</span>
+        </p>
+      </div>
 
       <div className="terminal-card rounded-lg p-6 md:p-8 min-h-[300px]">
         <div className="text-xs md:text-sm text-gray-400 font-mono leading-relaxed whitespace-pre-wrap">
-          {lines.map((line, i) => (
-            <div key={i} className={line.startsWith("> \"") ? "text-neon-purple" : line.includes("HWT") || line.includes("STATUS") || line.includes("ARCH") || line.includes("UPTIME") ? "text-accent" : ""}>
-              {line}
+          {easterEgg.map((line, i) => (
+            <div key={i} className="relative">
+              <span className={i >= lineIndex ? "invisible" : line.startsWith('> "') ? "text-neon-purple" : /HWT|STATUS|ARCH|UPTIME/.test(line) ? "text-accent" : ""}>
+                {line}
+              </span>
+              {i === lineIndex && (
+                <span className="absolute left-0 top-0 animate-pulse text-accent">▌</span>
+              )}
             </div>
           ))}
-          {!isComplete && (
-            <span className="animate-pulse text-accent">▌</span>
-          )}
         </div>
 
-        {isComplete && (
+        <div className={isComplete ? "" : "invisible"}>
           <div className="mt-8 pt-4 border-t border-dark-700">
             <button
-              onClick={() => {
-                setLines([]);
-                setLineIndex(0);
-                setIsComplete(false);
-              }}
+              onClick={() => setLineIndex(0)}
               className="text-xs font-mono text-gray-500 hover:text-accent transition-colors"
             >
               $ reboot_sequence()
@@ -86,7 +75,7 @@ export default function About() {
               © 2026 HWT BLOG — Made with ❤ and lots of caffeine.
             </p>
           </div>
-        )}
+        </div>
       </div>
     </div>
   );

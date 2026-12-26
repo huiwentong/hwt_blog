@@ -126,7 +126,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
 
         {/* Mobile menu */}
         {menuOpen && (
-          <div className="md:hidden border-t border-dark-700 bg-dark-900">
+          <div className="md:hidden absolute inset-x-0 top-full border-y border-dark-700 bg-dark-900">
             {navItems.map((item) => {
               const isActive = currentPage === item.key;
               return (

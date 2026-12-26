@@ -1,6 +1,7 @@
 import { useState, useEffect } from "react";
 import { api } from "./api";
 import type { ArticleMeta } from "./types";
+import { toolsPage, mediaPage } from "./api/pageData";
 import Navbar from "./components/Navbar";
 import MusicPlayer from "./components/MusicPlayer";
 import Home from "./pages/Home";
@@ -18,6 +19,7 @@ function App() {
   const [articleId, setArticleId] = useState<number | null>(null);
 
   useEffect(() => {
+    void Promise.allSettled([toolsPage.load(), mediaPage.load()]);
     document.title = "惠文通的技术分享-博客空间";
   }, []);
 

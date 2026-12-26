@@ -1,14 +1,15 @@
 import { useState, useEffect } from "react";
-import { api } from "../api";
+import { toolsPage } from "../api/pageData";
 import type { ToolItem } from "../types";
 
 export default function Tool() {
-  const [tools, setTools] = useState<ToolItem[]>([]);
+  const [data, setTools] = useState<ToolItem[] | undefined>(toolsPage.read);
+  const tools = data ?? [];
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
 
   useEffect(() => {
-    api.getTools().then(setTools).catch(() => {});
+    toolsPage.load().then(setTools).catch(() => setTools(prev => prev ?? []));
   }, []);
 
   const categories = [...new Set(tools.map((tool) => tool.category).filter(Boolean))].sort();
@@ -26,7 +27,7 @@ export default function Tool() {
         <span className="text-accent font-mono text-lg">? TOOLS</span>
         <div className="flex-1 h-px bg-dark-700" />
         <span aria-live="polite" className="text-xs text-gray-400 font-mono">
-          {(category || query) && `${filteredTools.length} / `}{tools.length} tools
+          {(category || query) && `${filteredTools.length} / `}{data ? tools.length : "…"} tools
         </span>
       </div>
 
@@ -66,7 +67,13 @@ export default function Tool() {
         </label>
       </div>
 
-      {tools.length === 0 ? (
+      {!data ? (
+        <div aria-busy="true" className="grid min-h-screen grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          {Array.from({ length: 9 }, (_, i) => (
+            <div key={i} className="rounded-lg bg-dark-900 min-h-40" />
+          ))}
+        </div>
+      ) : tools.length === 0 ? (
         <div className="text-center py-20">
           <div className="text-5xl mb-4 text-dark-600">?</div>
           <p className="text-gray-600 font-mono text-sm">// No tools shared yet.</p>

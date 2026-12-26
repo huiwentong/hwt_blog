@@ -215,20 +215,13 @@ body {
 }
 
 /* 鈹€鈹€ Span classes 鈥?create the jigsaw puzzle effect 鈹€鈹€ */
-.grid-span-wide {
-  grid-column: span 2;
+@media (min-width: 640px) {
+  .grid-span-wide, .grid-span-featured {
+    grid-column: span 2;
+  }
 }
 
-.grid-span-tall {
-  grid-row: span 2;
-}
-
-.grid-span-xtall {
-  grid-row: span 3;
-}
-
-.grid-span-featured {
-  grid-column: span 2;
+.grid-span-tall, .grid-span-featured {
   grid-row: span 2;
 }
 
