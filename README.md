@@ -58,56 +58,34 @@ podman-compose up --build
 # 或
 docker compose up --build
 ```
-#### 更新容器
+
+访问 http://localhost:8080 或 https://localhost:8443（自签名证书）。
+
+#### 更新前端
+
+在部署机器的仓库根目录确认代码已更新、后端已启动，然后执行
+
 ```bash
-podman build -t hwt-frontend:latest -f frontend/Dockerfile frontend/
-
-# 2. 重新构建后端镜像（如果需要）
-podman build -t hwt-backend:latest -f backend/Dockerfile backend/
-
-# 3. 重启容器
-podman-compose down
-podman-compose up -d
+podman-compose up -d --build --force-recreate --no-deps frontend
 ```
 
+前端静态文件在构建时打包进 Nginx 镜像。`--build` 重新构建 `hwt-frontend:latest`，`--force-recreate` 用构建后的镜像替换前端容器，`--no-deps` 跳过后端。替换期间前端会短暂中断。无需手动删除镜像或容器。
 
-#### 强制更新前端
+如果页面仍然是旧版，在部署机器上比较下面两条命令输出的镜像 ID（忽略可选的 `sha256:` 前缀），再检查本机入口页引用的资源文件名。
+
 ```bash
-git pull
-
-# 重新构建镜像
-podman build --no-cache -t hwt-frontend:latest -f frontend/Dockerfile frontend/
-
-# 停止旧容器
-podman-compose stop frontend
-
-# 删除旧容器（用 podman 直接删）
-podman rm hwt-frontend
-
-# 重新创建并启动
-podman-compose up -d frontend
-
-cd ~/github/hwt_blog
-
-# 1. 显式构建（compose 会打正确的标签）
-podman-compose build frontend
-
-# 2. 查看构建后的镜像
-podman images | grep hwt_blog
-
-# 3. 删掉旧容器
-podman stop hwt-frontend
-podman rm hwt-frontend
-
-# 4. 基于新镜像重新创建容器
-podman-compose up -d frontend
-
-# 5. 验证
-curl -s http://localhost:8080 | grep -o "index-[A-Za-z0-9]*\.js"
+podman image inspect hwt-frontend:latest --format '{{.Id}}'
+podman container inspect hwt-frontend --format '{{.Image}}'
+curl -fsS http://localhost:8080/ | grep -oE 'index-[[:alnum:]_-]+\.(js|css)'
 ```
 
+如果 ID 不同，检查容器重建日志。如果本机入口页已引用新资源而公网仍返回旧文件，检查反向代理和浏览器缓存。
 
-访问 http://localhost
+#### 同时更新前后端
+
+```bash
+podman-compose up -d --build --force-recreate
+```
 
 #### 数据库存储（Docker Volume）
 
