@@ -6,8 +6,8 @@ function firstPage<T>(fetchData: () => Promise<T>) {
   let expires = 0;
   let pending: Promise<T> | undefined;
 
-  function load() {
-    if (data !== undefined && Date.now() < expires) return Promise.resolve(data);
+  function load(refresh = false) {
+    if (!refresh && data !== undefined && Date.now() < expires) return Promise.resolve(data);
     pending ??= fetchData().then(result => {
       data = result;
       expires = Date.now() + 30_000;

@@ -13,7 +13,10 @@ from app.db_manager import DbManager
 import re
 import os
 
-TOOL_CATEGORIES = ["utility", "developer", "design", "database", "network"]
+TOOL_CATEGORIES = [
+    "自动识别", "视觉设计", "外包协作", "视频剪辑", "发布与渲染", "钉钉集成",
+    "实用工具", "开发工具", "设计", "数据库", "网络",
+]
 ICONS = ["🔧", "📝", "📸", "🎨", "📋", "🗄️", "🌐", "⚙️", "🛠️", "🧰"]
 
 
@@ -54,8 +57,11 @@ class ToolTab(QWidget):
         self.icon_combo.addItems(ICONS)
         row.addWidget(self.icon_combo)
         row.addSpacing(20)
-        row.addWidget(QLabel("分类:"))
+        row.addWidget(QLabel("主题（可输入）:"))
         self.category_combo = QComboBox()
+        self.category_combo.setEditable(True)
+        self.category_combo.setInsertPolicy(QComboBox.NoInsert)
+        self.category_combo.lineEdit().setMaxLength(50)
         self.category_combo.addItems(TOOL_CATEGORIES)
         row.addWidget(self.category_combo)
         row.addStretch()
@@ -274,10 +280,10 @@ class ToolTab(QWidget):
                 except Exception as e:
                     QMessageBox.critical(self, "错误", f"删除失败: {e}")
     def _submit(self):
-        name = self.name_input.text()
-        desc = self.desc_input.toPlainText()
-        url = self.url_input.text()
-        category = self.category_combo.currentText()
+        name = self.name_input.text().strip()
+        desc = self.desc_input.toPlainText().strip()
+        url = self.url_input.text().strip()
+        category = self.category_combo.currentText().strip()
         icon = self.icon_combo.currentText()
 
         result = validate_tool(name, desc, url, category)
@@ -308,12 +314,16 @@ class ToolTab(QWidget):
         self.desc_input.clear()
         self.url_input.clear()
         self.icon_combo.setCurrentIndex(0)
-        self.category_combo.setCurrentIndex(0)
+        self.category_combo.setCurrentText(TOOL_CATEGORIES[0])
         self.feedback_label.clear()
         self.h5_status_label.clear()
 
     def _refresh_table(self):
         rows = self.db.get_recent_tools()
+        for row in rows:
+            topic = row["category"]
+            if topic and self.category_combo.findText(topic) == -1:
+                self.category_combo.addItem(topic)
         self.table.setRowCount(len(rows))
         for i, row in enumerate(rows):
             self.table.setItem(i, 0, QTableWidgetItem(str(row["id"])))

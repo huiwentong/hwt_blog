@@ -1,3 +1,4 @@
+import PagePoster from "./PagePoster";
 import { useEffect, useState } from "react";
 import { toolsPage } from "../api/pageData";
 import type { ToolItem } from "../types";
@@ -5,46 +6,24 @@ import { catalogItem, sections } from "./toolCatalog";
 
 type Section = typeof sections[number];
 
-function PageArt({ topic }: { topic: string }) {
-  return (
-    <svg aria-hidden="true" viewBox="0 0 120 80" fill="none" stroke="currentColor"
-      className="absolute -top-2 right-0 w-32 opacity-35 transition-transform group-hover:scale-110">
-      {Array.from({ length: 7 }, (_, i) => {
-        switch (topic) {
-          case "视觉设计":
-            return <ellipse key={i} cx="65" cy="32" rx="48" ry="17" transform={`rotate(${i * 15 - 45} 65 32)`} />;
-          case "外包协作":
-            return <path key={i} d="M0 50h32l30-30h58" transform={`translate(0 ${i * 5 - 15})`} />;
-          case "视频剪辑":
-            return <path key={i} d="M16 6l45 26-45 26Z" transform={`translate(${i * 8} 0)`} />;
-          default:
-            return <path key={i} d="M20 8l44-18 44 18-44 18Z" transform={`translate(0 ${i * 6})`} />;
-        }
-      })}
-    </svg>
-  );
-}
-
 function ToolCard({ item, section }: { item: ReturnType<typeof catalogItem>; section: Section }) {
-  const page = section.id === "page";
-  const repo = section.id === "repo";
+  if (section.id === "page") return <PagePoster item={item} />;
+  const repo = section.id === "repo" || section.id === "git";
   return (
     <a href={item.url} target="_blank" rel="noopener noreferrer"
       className={`group relative flex min-w-0 flex-col overflow-hidden rounded-xl border border-dark-600 p-5 transition-colors hover:border-current focus-visible:outline-current [overflow-wrap:anywhere] ${
-        page ? "bg-linear-to-br from-cyan-400/8 to-dark-900 text-cyan-300" :
         repo ? "bg-dark-900 text-neon-purple" : "bg-dark-900 text-accent"
       }`}>
-      {page && <PageArt topic={item.topic} />}
       <div className="flex items-center gap-2 text-xs">
-        {!page && <span aria-hidden="true" className="font-mono">{repo ? "</>" : item.icon}</span>}
+        <span aria-hidden="true" className="font-mono">{repo ? "</>" : item.icon}</span>
         <span className="rounded bg-current/10 px-2 py-1">{item.topic}</span>
       </div>
-      <h3 className={`relative font-bold text-gray-100 group-hover:text-inherit ${page ? "mt-8 text-lg" : "mt-3 font-mono text-base"}`}>
+      <h3 className="mt-3 font-mono text-base font-bold text-gray-100 group-hover:text-inherit">
         {item.name}
       </h3>
       {item.description && <p className="mt-2 mb-1 text-sm leading-6 text-gray-400">{item.description}</p>}
       <div className="mt-auto flex items-center justify-between gap-3 pt-5 text-xs">
-        {!page && <span className="truncate font-mono text-gray-400" title={item.source}>{item.source}</span>}
+        <span className="truncate font-mono text-gray-400" title={item.source}>{item.source}</span>
         <span className="shrink-0">{section.action} <span aria-hidden="true">↗</span></span>
       </div>
     </a>
@@ -60,9 +39,25 @@ export default function Tool() {
 
   function load() {
     setFailed(false);
-    toolsPage.load().then(setTools).catch(() => setFailed(true));
+    toolsPage.load(true).then(result => {
+      const latest = result.map(catalogItem);
+      setKind(value => latest.some(item => item.kind === value) ? value : "");
+      setTopic(value => latest.some(item => item.topic === value) ? value : "");
+      setTools(result);
+    }).catch(() => setFailed(true));
   }
-  useEffect(load, []);
+  useEffect(() => {
+    load();
+    function refreshVisible() {
+      if (!document.hidden) load();
+    }
+    const timer = window.setInterval(refreshVisible, 30_000);
+    window.addEventListener("focus", refreshVisible);
+    return () => {
+      window.clearInterval(timer);
+      window.removeEventListener("focus", refreshVisible);
+    };
+  }, []);
 
   function reset() {
     setKind("");
@@ -99,7 +94,7 @@ export default function Tool() {
             className="min-w-0 flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-400 outline-none scheme-dark" />
         </label>
         <select aria-label="按主题筛选" value={topic} onChange={event => setTopic(event.target.value)}
-          className="max-w-full rounded-lg border border-dark-600 bg-dark-900 p-2 text-sm text-gray-200 max-md:h-11 max-md:flex-1">
+          className="min-w-0 max-w-full md:max-w-56 rounded-lg border border-dark-600 bg-dark-900 p-2 text-sm text-gray-200 max-md:h-11 max-md:flex-1">
           <option value="">全部主题</option>
           {topics.map(value => <option key={value}>{value}</option>)}
         </select>
