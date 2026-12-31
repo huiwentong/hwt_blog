@@ -1,3 +1,6 @@
+import hashlib
+import re
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -12,6 +15,21 @@ from app.schemas import (
 from fastapi.responses import HTMLResponse
 
 router = APIRouter(prefix="/tools", tags=["tools"])
+
+# Only replace verified legacy data URIs. Preserve the stored HTML and unknown images.
+PUBLISHED_INLINE_MEDIA = {
+    "7ee26de5f4325e94cabb14e5057b1f4ccc2827601d211e8bc31eb85f1b6cb056":
+        "https://hw-tblog-1452758724.cos.ap-beijing.myqcloud.com/frontend/"
+        "eb42c5cf944d7606c6fd92dd23b7fdeb636adbd9259a9006e476644b623dac23.png",
+}
+
+
+def published_html(content: str) -> str:
+    def resolve(match):
+        uri = match.group()
+        return PUBLISHED_INLINE_MEDIA.get(hashlib.sha256(uri.encode()).hexdigest(), uri)
+
+    return re.sub(r"data:image/png;base64,[a-zA-Z0-9+/=]+", resolve, content)
 
 
 def get_h5_from_db(db: Session, slug: str):
@@ -105,4 +123,4 @@ def h5_page(
     if not page:
         raise HTTPException(404, "Page not found")
 
-    return HTMLResponse(content=page.content)
+    return HTMLResponse(content=published_html(page.content))

@@ -197,6 +197,18 @@ uv run main.py         # 或双击 start.bat
 
 ---
 
+## 前端图片和视频发布
+
+新增或替换前端图片、视频后，在仓库根目录使用 Manager 的本地 COS 配置发布资源。请先检查构建目录和 `frontend/src/assets` 中的图片、视频均可公开访问。
+
+```powershell
+npm --prefix frontend run build
+manager\.venv\Scripts\python.exe manager\publish_frontend.py
+npm --prefix frontend run build
+```
+
+首次构建生成 Vite 文件名。发布脚本按内容指纹上传到 COS 的 `frontend/` 目录，核验后更新 `frontend/cos-media.json`。将清单与源文件一并提交。再次构建时，生产页面使用清单中的 HTTPS 地址。开发模式和未同步的新文件仍使用本地路径。密钥仅供本地发布脚本使用。
+
 ## 技术栈
 
 - **前端**: React 19, TypeScript 6, Tailwind CSS 4, Vite 8, marked

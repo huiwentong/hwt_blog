@@ -1,18 +1,7 @@
 @import "tailwindcss";
 @plugin "@tailwindcss/typography";
 
-
-/* 鈹€鈹€ Alibaba PuHuiTi Bold 鈹€鈹€ */
-@font-face {
-  font-family: 'Alibaba PuHuiTi';
-  src: url('./assets/AlibabaPuHuiTi-3-85-Bold.ttf') format('truetype');
-  font-weight: 700;
-  font-display: swap;
-}
-/* 鈹€鈹€ Tailwind v4 custom theme 鈹€鈹€ */
 @theme {
-  --font-alibaba: 'Alibaba PuHuiTi', 'Noto Sans SC', 'Microsoft YaHei', sans-serif;
-
   --color-dark-950: #0a0a0f;
   --color-dark-900: #0f0f1a;
   --color-dark-800: #1a1a2e;

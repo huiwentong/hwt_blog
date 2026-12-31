@@ -1,6 +1,9 @@
 import os
 import re
 import base64
+import binascii
+import hashlib
+import tempfile
 import mimetypes
 from pathlib import Path
 
@@ -141,7 +144,7 @@ def upload_and_replace_media(html: str, root_dir, upload_fn=None):
     (defaults to the shared markdown/media uploader), then the reference is
     replaced with the returned public OSS URL.
 
-    Remote URLs, ``data:`` URIs and non-media files are left untouched.
+    Base64 images/videos are uploaded by content hash. Remote URLs are left untouched.
 
     Args:
         html: H5 网页内容
@@ -158,6 +161,29 @@ def upload_and_replace_media(html: str, root_dir, upload_fn=None):
     root_dir = Path(root_dir).resolve()
     cache: dict[str, str] = {}
     stats = {"uploaded": 0, "reused": 0, "missing": [], "failed": []}
+
+    def publish_inline(match):
+        uri = match.group()
+        if uri in cache:
+            return cache[uri]
+        ext = mimetypes.guess_extension(match[1].lower())
+        if ext not in MEDIA_EXTS:
+            return uri
+        try:
+            raw = base64.b64decode(match[2], validate=True)
+        except binascii.Error:
+            return uri
+        name = hashlib.sha256(raw).hexdigest() + ext
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / name
+            path.write_bytes(raw)
+            url = upload_fn(str(path))
+        if url:
+            stats["uploaded"] += 1
+        else:
+            stats["failed"].append(name)
+        cache[uri] = url or uri
+        return cache[uri]
 
     def _is_remote(ref: str) -> bool:
         r = ref.strip().lower()
@@ -218,6 +244,8 @@ def upload_and_replace_media(html: str, root_dir, upload_fn=None):
 
     def srcset_sub(match):
         prefix, quote_char, value = match.group(1), match.group(2), match.group(3)
+        if "data:" in value.lower():
+            return match.group(0)
         parts = []
         for item in value.split(","):
             item = item.strip()
@@ -232,6 +260,10 @@ def upload_and_replace_media(html: str, root_dir, upload_fn=None):
         quote_char, value = match.group(1), match.group(2)
         return f"url({quote_char}{replace_ref(value)}{quote_char})"
 
+    html = re.sub(
+        r"""data:((?:image|video)/[\w.+-]+);base64,([a-zA-Z0-9+/=]+)(?=[\s"'),>]|$)""",
+        publish_inline, html, flags=re.IGNORECASE,
+    )
     html = attr_re.sub(attr_sub, html)
     html = srcset_re.sub(srcset_sub, html)
     html = css_url_re.sub(css_sub, html)

@@ -169,6 +169,8 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
               remarkPlugins={[remarkGfm]}
               rehypePlugins={[rehypeRaw, rehypeHighlight]}
               components={{
+                img: ({ node: _node, ...props }) => <img loading="lazy" decoding="async" {...props} />,
+                video: ({ node: _node, ...props }) => <video preload="none" {...props} />,
                 h2: ({ children, ...props }) => {
                   const id = String(children)
                     .toLowerCase()

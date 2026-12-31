@@ -48,7 +48,7 @@ export default function PagePoster({ item }: { item: ToolItem & { topic: string 
         </span>
       </div>
       <div className="mt-auto pt-14 [overflow-wrap:anywhere]">
-        <h3 className="text-balance font-alibaba text-2xl font-bold leading-tight">
+        <h3 className="text-balance font-sans text-2xl font-bold leading-tight">
           {title}
           {subtitle && <span className="mt-1.5 block font-sans text-sm font-normal leading-5 text-white/85">{subtitle}</span>}
         </h3>
