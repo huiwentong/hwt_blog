@@ -1,4 +1,4 @@
-﻿import type { ArticleMeta, Comment, ToolItem, MediaListResponse, SiteInfo } from "../types";
+﻿import type { ArticleMeta, Comment, FocusItem, ToolItem, MediaListResponse, SiteInfo } from "../types";
 
 const API_BASE = "/api";
 
@@ -34,6 +34,7 @@ export const api = {
     }),
 
   // Tools
+  getFocus: () => fetchJSON<FocusItem[]>("/focus"),
   getTools: () => fetchJSON<ToolItem[]>("/tools"),
 
   // Media

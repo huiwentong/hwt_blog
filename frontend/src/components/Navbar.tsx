@@ -1,4 +1,4 @@
-type Page = "home" | "articles" | "article" | "tool" | "my" | "about";
+import type { Page } from "../App";
 
 interface NavbarProps {
   currentPage: Page;
@@ -9,6 +9,7 @@ const navItems = [
   { key: "home", label: "HOME", title: "首页", path: "M3 10 12 3l9 7v11h-6v-7H9v7H3Z" },
   { key: "articles", label: "ARTICLE", title: "文章", path: "M5 3h14v18H5z M9 8h6M9 12h6M9 16h4" },
   { key: "tool", label: "TOOL", title: "工具", path: "M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M17.5 14v7M14 17.5h7" },
+  { key: "focus", label: "FOCUS", title: "关注", path: "M3 8V3h5M16 3h5v5M21 16v5h-5M8 21H3v-5M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0" },
   { key: "my", label: "MY", title: "空间", path: "M3 4h18v16H3z M3 17l6-6 4 4 3-3 5 5 M16 8h.1" },
   { key: "about", label: "ABOUT", title: "关于", path: "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0 M4 21a8 7 0 0 1 16 0" },
 ] as const;

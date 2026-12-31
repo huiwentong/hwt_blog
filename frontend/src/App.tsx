@@ -8,20 +8,29 @@ import Home from "./pages/Home";
 import beianIcon from "./assets/45bd15b41889aff0c91de802c6f86ef7.png";
 import ArticleList from "./pages/ArticleList";
 import ArticleDetail from "./pages/ArticleDetail";
+import Focus from "./pages/Focus";
 import Tool from "./pages/Tool";
 import My from "./pages/My";
 import About from "./pages/About";
 
-export type Page = "home" | "articles" | "article" | "tool" | "my" | "about";
+export type Page = "home" | "articles" | "article" | "tool" | "focus" | "my" | "about";
 
 function App() {
-  const [page, setPage] = useState<Page>("home");
+  const [page, setPage] = useState<Page>(() => location.hash === "#focus" ? "focus" : "home");
   const [articleId, setArticleId] = useState<number | null>(null);
 
   useEffect(() => {
     void Promise.allSettled([toolsPage.load(), mediaPage.load()]);
-    document.title = "惠文通的技术分享-博客空间";
+    function onHashChange() {
+      setPage(current => location.hash === "#focus" ? "focus" : current === "focus" ? "home" : current);
+    }
+    window.addEventListener("hashchange", onHashChange);
+    return () => window.removeEventListener("hashchange", onHashChange);
   }, []);
+
+  useEffect(() => {
+    document.title = page === "focus" ? "社会关注 · HWT BLOG" : "惠文通的技术分享-博客空间";
+  }, [page]);
 
   const [homeArticles, setHomeArticles] = useState<ArticleMeta[] | null>(null);
 
@@ -35,6 +44,8 @@ function App() {
   }, [page]);
 
   const navigate = (p: Page, id?: number) => {
+    if (p === "focus") history.replaceState(null, "", "#focus");
+    else if (location.hash === "#focus") history.replaceState(null, "", location.pathname + location.search);
     setPage(p);
     if (id !== undefined) setArticleId(id);
     window.scrollTo(0, 0);
@@ -50,6 +61,8 @@ function App() {
         return articleId ? <ArticleDetail id={articleId} onBack={() => navigate("articles")} onNavigate={(p, id) => navigate(p as Page, id)} /> : <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
       case "tool":
         return <Tool />;
+      case "focus":
+        return <Focus />;
       case "my":
         return <My />;
       case "about":

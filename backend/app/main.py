@@ -5,7 +5,7 @@ from sqlalchemy import func, text
 from contextlib import asynccontextmanager
 
 from app.database import engine, get_db, Base
-from app.routers import articles, comments, tools, media
+from app.routers import articles, comments, tools, media, focus
 from app.schemas import SiteInfoResponse, CategoryCount
 from app.models import Article, Comment, ToolItem, MediaItem, H5Page
 
@@ -57,6 +57,7 @@ app.add_middleware(
 app.include_router(articles.router, prefix="/api")
 app.include_router(comments.router, prefix="/api")
 app.include_router(tools.router, prefix="/api")
+app.include_router(focus.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
 
 

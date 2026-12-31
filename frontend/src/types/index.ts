@@ -22,6 +22,12 @@ export interface Comment {
   created_at: string;
 }
 
+export interface FocusItem {
+  id: number;
+  report_date: string;
+  title: string;
+}
+
 export interface ToolItem {
   id: number;
   name: string;

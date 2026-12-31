@@ -197,6 +197,12 @@ uv run main.py         # 或双击 start.bat
 
 ---
 
+## 社会关注（Focus）
+
+访问 [社会关注](https://hwthuiwentong.com/#focus) 按日期查看已发布的 H5。Manager 的「社会关注」标签页与「工具」共用文件扫描和 COS 上传流程。选择 HTML 后核对日期、媒体上传结果和可选副标题，再点击「提交社会关注」。同日可发布多篇，后提交的显示在前。列表中双击可打开网页。
+
+公开读取使用 `GET /api/focus` 和 `GET /api/focus/{id}`。提交和删除需要发布凭据。默认生产站点的 Manager 从本地 `manager/.focus-token` 读取，不要提交该文件。其他环境可分别配置 Manager 的 `HWT_FOCUS_TOKEN` 和后端的 `HWT_FOCUS_TOKEN_SHA256`（令牌的 SHA-256 十六进制摘要）。
+
 ## 前端图片和视频发布
 
 新增或替换前端图片、视频后，在仓库根目录使用 Manager 的本地 COS 配置发布资源。请先检查构建目录和 `frontend/src/assets` 中的图片、视频均可公开访问。

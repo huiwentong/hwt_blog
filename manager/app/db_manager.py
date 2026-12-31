@@ -5,6 +5,7 @@ API over the network instead of touching a local SQLite file.
 """
 import json
 import os
+from pathlib import Path
 import urllib.error
 import urllib.request
 
@@ -33,12 +34,14 @@ class DbManager:
 
     # ---- HTTP helpers -------------------------------------------------
 
-    def _request(self, method: str, path: str, payload: dict | None = None):
+    def _request(self, method: str, path: str, payload: dict | None = None, *, token=None):
         url = f"{self.base_url}{path}"
         data = None
         headers = {}
+        if token:
+            headers["Authorization"] = f"Bearer {token}"
         if payload is not None:
-            data = json.dumps(payload).encode("utf-8")
+            data = json.dumps(payload, ensure_ascii=False).encode("utf-8")
             headers["Content-Type"] = "application/json"
         req = urllib.request.Request(url, data=data, headers=headers, method=method)
         try:
@@ -181,6 +184,25 @@ class DbManager:
         return True
 
     # ---- H5 pages -----------------------------------------------------
+
+    def _focus_token(self):
+        if token := os.getenv("HWT_FOCUS_TOKEN"):
+            return token
+        token_file = Path(__file__).resolve().parents[1] / ".focus-token"
+        if self.base_url == "https://hwthuiwentong.com/api" and token_file.is_file():
+            return token_file.read_text(encoding="utf-8").strip()
+        raise ApiError("请配置社会关注发布凭据 HWT_FOCUS_TOKEN")
+
+    def get_focus(self):
+        return self._request("GET", "/focus")
+
+    def add_focus(self, report_date: str, title: str, content: str):
+        return self._request("POST", "/focus", {
+            "report_date": report_date, "title": title, "content": content,
+        }, token=self._focus_token())
+
+    def delete_focus(self, page_id: int):
+        return self._request("DELETE", f"/focus/{page_id}", token=self._focus_token())
 
     def add_h5_page(self, slug: str, content: str) -> int:
         data = self._request("POST", "/tools/h5", {"slug": slug, "content": content})

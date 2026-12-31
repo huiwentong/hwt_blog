@@ -11,6 +11,7 @@ from app.db_manager import DbManager, DEFAULT_API_BASE
 from app.widgets.style import DARK_STYLE
 from app.widgets.article_tab import ArticleTab
 from app.widgets.tool_tab import ToolTab
+from app.widgets.focus_tab import FocusTab
 from app.widgets.media_tab import MediaTab
 
 
@@ -87,4 +88,5 @@ class MainWindow(QMainWindow):
             self.tabs.removeTab(i)
         self.tabs.addTab(ArticleTab(self._db_manager), "📝 文章")
         self.tabs.addTab(ToolTab(self._db_manager), "🔧 工具")
+        self.tabs.addTab(FocusTab(self._db_manager), "◎ 社会关注")
         self.tabs.addTab(MediaTab(self._db_manager), "🎵 媒体")

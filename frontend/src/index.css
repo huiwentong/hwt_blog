@@ -345,6 +345,11 @@ main {
   scroll-margin-top: 5rem;
 }
 
+@media (48rem <= width < 64rem) {
+  .site-nav button {
+    padding-inline: .45rem;
+  }
+}
 @media (width < 48rem) {
   html {
     scrollbar-gutter: auto;
@@ -360,7 +365,7 @@ main {
     height: var(--nav-height);
     padding-bottom: env(safe-area-inset-bottom);
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 0;
     background: var(--color-dark-900);
     border-top: 1px solid var(--color-dark-600);

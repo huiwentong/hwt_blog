@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, text
+from sqlalchemy import Column, Integer, String, Text, Date, DateTime, ForeignKey, text
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -45,6 +45,16 @@ class H5Page(Base):
     id = Column(Integer, primary_key=True)
     slug = Column(String(100), unique=True, index=True)
     content = Column(Text)
+
+
+class FocusPage(Base):
+    __tablename__ = "focus_pages"
+    __table_args__ = {"sqlite_autoincrement": True}
+
+    id = Column(Integer, primary_key=True)
+    report_date = Column(Date, nullable=False, index=True)
+    title = Column(String(200), nullable=False, default="")
+    content = Column(Text, nullable=False)
 
 
 class ToolItem(Base):
