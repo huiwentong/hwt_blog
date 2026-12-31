@@ -1,39 +1,7 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
 import type { FocusItem } from "../types";
-
-function Radar() {
-  return (
-    <svg viewBox="0 0 560 180" aria-hidden="true" fill="none" stroke="currentColor"
-      className="pointer-events-none absolute right-[-100px] md:right-0 top-1/2 h-[180px] -translate-y-1/2 text-accent opacity-50 md:opacity-90">
-      <defs>
-        <pattern id="focus-grid" width="16" height="16" patternUnits="userSpaceOnUse">
-          <circle cx="8" cy="8" r="0.8" fill="currentColor" stroke="none" />
-        </pattern>
-        <linearGradient id="focus-beam" x1="0" y1="1" x2="0" y2="0">
-          <stop stopColor="currentColor" stopOpacity="0" />
-          <stop offset="1" stopColor="currentColor" stopOpacity=".5" />
-        </linearGradient>
-      </defs>
-      <rect x="0" width="560" height="180" fill="url(#focus-grid)" stroke="none" opacity=".36" />
-      <g transform="translate(360 90)">
-        {[30, 62, 94, 126, 158].map(r => <circle key={r} r={r} opacity=".25" />)}
-        <circle r="114" strokeDasharray="1 7" strokeWidth="5" opacity=".65" />
-        <path d="M-360 0H200M0-90V90M-90-90L90 90M90-90L-90 90" opacity=".24" />
-        <g className="motion-safe:animate-[spin_12s_linear_infinite]">
-          <path d="M0 0H126A126 126 0 0 1 89 89Z" stroke="none" fill="url(#focus-beam)" />
-          <path d="M0 0H126" />
-        </g>
-        {[[0, 0], [-72, 33], [45, -42], [90, 24], [-116, -48]].map(([x,y]) => (
-          <g key={x} transform={`translate(${x} ${y})`}>
-            <circle r="3" fill="currentColor" />
-            <circle r="8" opacity=".45" />
-          </g>
-        ))}
-      </g>
-    </svg>
-  );
-}
+import city from "../assets/focus-city.webp";
 
 export default function Focus() {
   const [pages, setPages] = useState<FocusItem[]>();
@@ -78,8 +46,10 @@ export default function Focus() {
         <div className="h-px flex-1 bg-dark-700" />
         <span className="text-xs text-gray-400">{pages ? `${pages.length} 篇` : "…"}</span>
       </div>
-      <header className="relative isolate overflow-hidden rounded-2xl border border-accent/20 bg-linear-to-r from-dark-900 to-[#07231c] px-6 py-9 md:px-10 md:py-12">
-        <Radar />
+      <header className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-dark-900 px-6 py-9 md:px-10 md:py-12">
+        <img src={city} alt="" fetchPriority="high"
+          className="absolute inset-0 size-full object-cover object-[80%_52%]" />
+        <div className="absolute inset-0 bg-linear-to-r from-dark-950/90 via-dark-950/45 to-transparent md:via-dark-950/10" />
         <h1 className="relative text-3xl font-black tracking-wider text-white md:text-5xl">
           社会<span className="text-accent">关注</span>
         </h1>
