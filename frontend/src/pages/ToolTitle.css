@@ -1,0 +1,20 @@
+.tool-title {
+  width: clamp(10rem, 20vw, 15rem);
+  color: #f4f6ff;
+}
+
+.tool-title svg {
+  width: 100%;
+  overflow: visible;
+}
+
+@keyframes tool-key {
+  40% { transform: translateY(-5px); fill: var(--color-accent); }
+  75% { transform: translateY(1px); }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .tool-title:hover g path {
+    animation: tool-key 400ms ease-out;
+  }
+}

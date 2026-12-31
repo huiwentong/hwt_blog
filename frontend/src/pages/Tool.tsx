@@ -1,5 +1,6 @@
 import PagePoster from "./PagePoster";
-import { useEffect, useState } from "react";
+import ToolTitle from "./ToolTitle";
+import { useEffect, useRef, useState } from "react";
 import { toolsPage } from "../api/pageData";
 import type { ToolItem } from "../types";
 import { catalogItem, sections } from "./toolCatalog";
@@ -36,6 +37,9 @@ export default function Tool() {
   const [kind, setKind] = useState("");
   const [topic, setTopic] = useState("");
   const [search, setSearch] = useState("");
+  const searchInput = useRef<HTMLInputElement>(null);
+  const results = useRef<HTMLDivElement>(null);
+  const lastPick = useRef<HTMLAnchorElement | null>(null);
 
   function load() {
     setFailed(false);
@@ -52,12 +56,34 @@ export default function Tool() {
       if (!document.hidden) load();
     }
     const timer = window.setInterval(refreshVisible, 30_000);
+    function focusSearch(event: KeyboardEvent) {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey || event.isComposing) return;
+      if (event.target instanceof HTMLElement && (event.target.isContentEditable ||
+        event.target.closest("input, textarea, select"))) return;
+      event.preventDefault();
+      searchInput.current?.focus();
+    }
+    window.addEventListener("keydown", focusSearch);
     window.addEventListener("focus", refreshVisible);
     return () => {
       window.clearInterval(timer);
+      window.removeEventListener("keydown", focusSearch);
       window.removeEventListener("focus", refreshVisible);
     };
   }, []);
+
+  function surprise() {
+    const cards = Array.from(results.current?.querySelectorAll<HTMLAnchorElement>("section a") ?? []);
+    const choices = cards.length > 1 ? cards.filter(card => card !== lastPick.current) : cards;
+    const card = choices[Math.floor(Math.random() * choices.length)];
+    if (!card) return;
+    lastPick.current = card;
+    card.focus({ preventScroll: true });
+    card.scrollIntoView({
+      block: "center",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
+  }
 
   function reset() {
     setKind("");
@@ -75,36 +101,60 @@ export default function Tool() {
   const count = visible.reduce((sum, group) => sum + group.items.length, 0);
 
   return (
-    <div>
-      <div className="flex items-center gap-3 font-mono">
+    <div ref={results} className="font-sans [&_section_a:focus]:outline-2 [&_section_a:focus]:outline-offset-4 [&_section_a:focus]:outline-accent">
+      <div className="flex min-h-11 items-center gap-3 font-mono lg:min-h-7">
         <span className="text-accent text-lg">❯ TOOLS</span>
         <div className="flex-1 h-px bg-dark-700" />
+        {(kind || topic || search) && (
+          <button type="button" onClick={reset} className="cursor-pointer font-sans text-sm text-accent hover:underline">
+            清除筛选
+          </button>
+        )}
         <span aria-live="polite" className="text-xs text-gray-400">
           {data && `${count} / ${items.length} 项`}
         </span>
       </div>
-      <div className="mt-4 mb-5 flex flex-wrap items-center gap-3">
-        <h1 className="mr-auto text-2xl md:text-3xl font-bold text-gray-100">工具与项目</h1>
-        <label className="flex w-full md:w-80 items-center gap-2 rounded-lg border border-dark-600 bg-dark-900 px-3 md:py-2 focus-within:border-accent">
+      <div className="mt-4 mb-4 grid grid-cols-[minmax(0,1fr)_auto] items-center gap-3 lg:grid-cols-[1fr_20rem_auto_auto]">
+        <ToolTitle />
+        <button type="button" onClick={surprise} disabled={!count}
+          title="从当前结果中随机定位一个项目"
+          className="group flex h-11 items-center justify-center gap-2 rounded-lg border border-accent/30 bg-accent/5 px-3 text-sm font-semibold text-accent transition-colors enabled:cursor-pointer enabled:hover:bg-accent enabled:hover:text-black disabled:opacity-40 lg:col-start-4 lg:row-start-1">
+          <svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="currentColor"
+            className="-rotate-12 motion-safe:transition-transform motion-safe:duration-300 group-hover:rotate-12 group-active:rotate-90">
+            <rect x="2" y="2" width="20" height="20" rx="5" stroke="currentColor" strokeWidth="2" fill="none" />
+            <circle cx="7" cy="7" r="1.6" /><circle cx="17" cy="7" r="1.6" />
+            <circle cx="12" cy="12" r="1.6" />
+            <circle cx="7" cy="17" r="1.6" /><circle cx="17" cy="17" r="1.6" />
+          </svg>
+          随机看看
+        </button>
+        <label className="flex h-11 min-w-0 items-center gap-2 rounded-lg border border-dark-600 bg-dark-900 px-3 transition-colors focus-within:border-accent focus-within:bg-accent/5">
           <svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-gray-400">
             <circle cx="10" cy="10" r="7" /><path d="m15 15 6 6" />
           </svg>
-          <input type="search" aria-label="搜索工具与项目" placeholder="搜索名称、简介、主题或仓库地址"
+          <input ref={searchInput} type="search" aria-label="搜索工具与项目" aria-keyshortcuts="/" placeholder="搜索项目"
             value={search} onChange={event => setSearch(event.target.value)}
+            onKeyDown={event => {
+              if (event.key === "Escape" && !event.nativeEvent.isComposing) {
+                event.preventDefault();
+                if (search) setSearch("");
+                else event.currentTarget.blur();
+              }
+            }}
             className="min-w-0 flex-1 bg-transparent text-sm text-gray-200 placeholder-gray-400 outline-none scheme-dark" />
+          {!search && <kbd className="hidden rounded border border-dark-600 px-1.5 font-mono text-xs text-gray-400 md:block">/</kbd>}
         </label>
         <select aria-label="按主题筛选" value={topic} onChange={event => setTopic(event.target.value)}
-          className="min-w-0 max-w-full md:max-w-56 rounded-lg border border-dark-600 bg-dark-900 p-2 text-sm text-gray-200 max-md:h-11 max-md:flex-1">
+          className="h-11 min-w-0 max-w-28 cursor-pointer truncate rounded-lg border border-dark-600 bg-dark-900 px-2 text-sm text-gray-200 md:max-w-48">
           <option value="">全部主题</option>
           {topics.map(value => <option key={value}>{value}</option>)}
         </select>
-        {(kind || topic || search) && <button type="button" onClick={reset} className="cursor-pointer text-sm text-accent hover:underline">清除筛选</button>}
       </div>
       <div role="group" aria-label="内容类型" className="filter-row flex gap-5 border-b border-dark-700 text-sm">
         {[{ id: "", label: "全部", items: matches }, ...groups].map(group => (
           <button key={group.id} type="button" aria-pressed={kind === group.id} onClick={() => setKind(group.id)}
-            className="cursor-pointer border-b-2 border-transparent py-3 text-gray-400 hover:text-gray-100 aria-pressed:border-accent aria-pressed:text-accent">
-            {group.label} <span className="font-mono text-xs">{group.items.length}</span>
+            className="flex cursor-pointer items-center gap-2 border-b-2 border-transparent py-3 font-medium text-gray-400 transition-colors hover:text-gray-100 aria-pressed:border-accent aria-pressed:text-accent">
+            {group.label} <span className="rounded bg-current/10 px-1.5 font-mono text-xs leading-5">{group.items.length}</span>
           </button>
         ))}
       </div>
