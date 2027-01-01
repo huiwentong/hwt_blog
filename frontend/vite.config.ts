@@ -1,4 +1,6 @@
 import { defineConfig } from 'vite'
+import { createElement } from 'react'
+import { renderToString } from 'react-dom/server'
 import react from '@vitejs/plugin-react'
 import tailwindcss from '@tailwindcss/vite'
 import published from './cos-media.json' with { type: 'json' }
@@ -17,7 +19,17 @@ export default defineConfig({
         if (!/^\/(articles(?:\/.*)?|focus(?:\/archive)?|tools|my|about)?$/.test(path)) return next()
         try {
           const response = await fetch(api + path)
-          const html = await response.text()
+          let html = await response.text()
+          if (response.ok && path === '/' && !html.includes('id="root" data-home')) {
+            const { default: App } = await server.ssrLoadModule('/src/App.tsx')
+            const data = html.match(/<script type="application\/json" id="initial-page">(.*?)<\/script>/s)
+            if (data) {
+              const initial = JSON.parse(data[1])
+              const root = renderToString(createElement(App, { path, initial }))
+              html = html.slice(0, html.indexOf('<div id="root">')) +
+                `<div id="root" data-home>${root}</div>` + html.slice(data.index)
+            }
+          }
           res.statusCode = response.status
           res.setHeader('Content-Type', response.headers.get('content-type') || 'text/html')
           res.end(response.ok ? await server.transformIndexHtml(path, html) : html)

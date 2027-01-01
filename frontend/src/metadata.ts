@@ -11,10 +11,9 @@ const sections = {
   about: ["关于我", "惠文通的个人介绍"],
 };
 
-const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-const origin = canonical ? new URL(canonical.href).origin : location.origin;
-
 export function updateMetadata(page: Page, article?: ArticleMeta) {
+  const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+  const origin = canonical ? new URL(canonical.href).origin : location.origin;
   const path = location.pathname;
   const [name, text] = sections[page];
   const suffix = path === "/focus/archive" ? " · 日期归档"

@@ -7,7 +7,6 @@ import { toolsPage, mediaPage } from "./api/pageData";
 import Navbar from "./components/Navbar";
 import MusicPlayer from "./components/MusicPlayer";
 import Home from "./pages/Home";
-import beianIcon from "./assets/45bd15b41889aff0c91de802c6f86ef7.png";
 import ArticleList from "./pages/ArticleList";
 import ArticleDetail from "./pages/ArticleDetail";
 import Focus from "./pages/Focus";
@@ -74,13 +73,13 @@ function App(props: { path: string; initial?: InitialPage }) {
   }, [page, path]);
 
   useEffect(() => {
-    if (page !== "home") return;
+    if (page !== "home" || initial?.articles) return;
     let active = true;
     api.getArticles(1, 100).then(({ items }) => {
       if (active) setHomeArticles(items);
     }).catch(() => {});
     return () => { active = false; };
-  }, [page]);
+  }, [page, initial]);
 
   // Only handle ordinary clicks on known application routes. Keep native
   // browser behavior for new tabs, downloads, fragments and standalone reports.
@@ -135,11 +134,7 @@ function App(props: { path: string; initial?: InitialPage }) {
             京ICP备2026044069号-1
           </a>
           <span className="flex items-center gap-1">
-            <img
-              src={beianIcon}
-              alt="公安备案图标"
-              className="w-4 h-4"
-            />
+            <span aria-hidden="true" className="beian-icon size-4" />
             <a href="https://beian.mps.gov.cn/#/query/webSearch" target="_blank" rel="noopener noreferrer" className="text-gray-400 hover:text-accent transition-colors duration-200">
               京公网安备11010502062039号
             </a>

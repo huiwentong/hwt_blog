@@ -410,8 +410,40 @@ main {
     box-shadow: inset 0 2px var(--color-accent);
   }
 }
+.beian-icon {
+  background: center / contain no-repeat url("./assets/45bd15b41889aff0c91de802c6f86ef7.png");
+}
+.home-posts {
+  counter-reset: post;
+}
+.home-posts article {
+  counter-increment: post;
+}
+.post-number::before {
+  content: "[" counter(post, decimal-leading-zero) "]";
+}
+@media (width >= 48rem) and (not ((pointer: coarse) and (height < 32rem))) {
+  .home-compact { display: none; }
+  .home-intro {
+    display: grid;
+    place-content: center;
+    min-height: 100vh;
+    padding-inline: 1rem;
+    text-align: center;
+  }
+  .home-title { @apply sr-only; }
+  @media (prefers-reduced-motion: no-preference) {
+    .post-visible { animation: reveal-post .7s ease-out; }
+  }
+}
+@keyframes reveal-post {
+  from { opacity: .6; transform: translateY(1rem); }
+}
 @media (width < 48rem), (pointer: coarse) and (height < 32rem) {
-  .mobile-hero {
+  .home-wide, .home-posts article:nth-child(n+6) { display: none; }
+  .home-intro h1 { margin-top: 1rem; }
+  .home-intro {
+    padding: 2rem 1.25rem 1.25rem;
     background:
       radial-gradient(ellipse at 95% 0%, #00ff4126, transparent 65%),
       linear-gradient(#ffffff06 1px, transparent 1px) 0 0 / 24px 24px,

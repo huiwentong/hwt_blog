@@ -1,7 +1,9 @@
 import json
 import re
 from datetime import date, datetime
+from pathlib import Path
 from unittest import IsolatedAsyncioTestCase
+from unittest.mock import patch
 from xml.etree import ElementTree as ET
 
 from httpx import ASGITransport, AsyncClient
@@ -12,6 +14,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import Article, FocusPage
+from app.routers.pages import render_home
 from app.seo import SITE_URL
 
 
@@ -46,6 +49,49 @@ class PublicPageTests(IsolatedAsyncioTestCase):
             ))
             db.commit()
         self.engine = engine
+
+    def test_home_fields_are_escaped_once(self):
+        templates = {
+            "page": "<main>{{articles}}</main>",
+            "card": "<article>{{title}} {{date}} {{tags}} {{views}}</article>",
+            "tag": "<span>{{tag}}</span>",
+            "empty": "<main></main>",
+        }
+        item = {
+            "title": "<a> {{tags}}", "created_at": "2026-10-02T00:00:00",
+            "tags": ["<script>", "A&B", "{{title}}", "extra"], "views": 0,
+        }
+        self.assertEqual(render_home(templates, [item]),
+                         "<main><article>&lt;a&gt; {{tags}} 2026-10-02 <span>&lt;script&gt;</span>"
+                         "<span>A&amp;B</span><span>{{title}}</span> 0</article></main>")
+        self.assertEqual(render_home(templates, []), templates["empty"])
+
+    async def test_built_home_without_javascript(self):
+        index = Path(__file__).resolve().parents[2] / "frontend/dist/index.html"
+        if not index.exists():
+            self.skipTest("Build frontend first to exercise the production React template")
+        with patch("app.routers.pages.INDEX", index):
+            home = (await self.http.get("/")).text
+            other = (await self.http.get("/articles")).text
+        self.assertNotIn('id="home-template"', home + other)
+        self.assertNotIn('class="reader"', home)
+        self.assertNotIn("data-home", other)
+        self.assertIn(f'rel="canonical" href="{SITE_URL}/"', home)
+        self.assertIn('name="msvalidate.01"', home)
+        self.assertIn('name="baidu-site-verification"', home)
+        self.assertIn('name="description"', home)
+        initial = json.loads(re.search(r'id="initial-page">(.*?)</script>', home, re.S)[1])
+        body = home.partition('<div id="root" data-home>')[2].partition('id="initial-page"')[0]
+        self.assertEqual(body.count("<h1"), 1)
+        self.assertLess(body.index("SYSTEM_INITIALIZED"), body.index("<article>"))
+        self.assertIn("惠文通的技术分享", body)
+        self.assertIn('href="/focus"', body)
+        self.assertIn("中文 &lt;测试&gt; &quot;翻页&quot;", body)
+        self.assertIn("第一篇", body)
+        self.assertEqual(len(initial["articles"]), 51)
+        self.assertEqual(re.findall(r'href="/articles/(\d+)"', body),
+                         [str(post["id"]) for post in initial["articles"]])
+        self.assertEqual((await self.http.get("/api/site-info")).json()["total_visits"], 0)
 
     async def test_article_without_javascript(self):
         response = await self.http.get("/articles/1")

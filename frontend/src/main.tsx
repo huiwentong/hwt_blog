@@ -1,5 +1,5 @@
 import { StrictMode } from "react";
-import { createRoot } from "react-dom/client";
+import { createRoot, hydrateRoot } from "react-dom/client";
 import "./index.css";
 import "highlight.js/styles/atom-one-dark.css";
 import App from "./App.tsx";
@@ -10,8 +10,15 @@ const initial: InitialPage | undefined = data?.textContent ? JSON.parse(data.tex
 data?.remove();
 const path = currentPath();
 
-createRoot(document.getElementById("root")!).render(
+const root = document.getElementById("root")!;
+const app = (
   <StrictMode>
     <App path={path} initial={initial?.path === path ? initial : undefined} />
-  </StrictMode>,
+  </StrictMode>
 );
+
+if (path === "/" && initial?.path === path && root.hasAttribute("data-home")) {
+  hydrateRoot(root, app);
+} else {
+  createRoot(root).render(app);
+}

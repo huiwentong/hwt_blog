@@ -264,13 +264,15 @@ function FloatingParticles() {
 }
 
 // ─── Article item with scroll reveal ────────────────────────────
-function ArticleItem({
-  article,
-  index,
-}: {
-  article: ArticleMeta;
-  index: number;
-}) {
+export function PostTag({ tag }: { tag: string }) {
+  return (
+    <span className="px-2.5 py-1 text-xs rounded-full border border-neon-purple/20 bg-neon-purple/5 text-neon-purple font-mono hover:bg-neon-purple/15 transition-colors">
+      #{tag}
+    </span>
+  );
+}
+
+export function ArticleItem({ article }: { article: ArticleMeta }) {
   const ref = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(false);
 
@@ -291,60 +293,50 @@ function ArticleItem({
   }, []);
 
   return (
-    <a href={`/articles/${article.id}`}
-      ref={ref}
-      className={`block group cursor-pointer max-md:opacity-100 max-md:translate-y-0 md:transition-all md:duration-700 ease-out ${
-        visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
-      }`}
-      style={{ transitionDelay: `${Math.min(index, 3) * 100}ms` }}
-    >
-      <div className="relative overflow-hidden rounded-xl border border-dark-700/60 bg-dark-900/40 backdrop-blur-sm p-4 md:p-6 hover:border-accent/40 hover:shadow-[0_0_30px_rgba(0,255,65,0.08)] transition-all duration-500">
-        <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none">
-          <div className="absolute top-0 -left-[100%] w-full h-full bg-gradient-to-r from-transparent via-accent/5 to-transparent skew-x-[-20deg] group-hover:animate-shine" />
-        </div>
-
-        <div className="relative z-10">
-          <div className="flex flex-wrap items-center gap-2 md:gap-3 text-xs text-gray-500 mb-3 font-mono">
-            <span className="inline-flex items-center gap-1.5 text-accent">
-              <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              {article.created_at?.split("T")[0] || "unknown"}
-            </span>
-            <span className="text-dark-600">|</span>
-            <span className="text-neon-blue">{article.category}</span>
-            <span className="text-dark-600">|</span>
-            <span className="text-gray-400">{article.views} 阅读</span>
+    <article>
+      <a href={`/articles/${article.id}`}
+        ref={ref}
+        className={`relative block group cursor-pointer ${visible ? "post-visible" : ""}`}
+      >
+        <div className="relative overflow-hidden rounded-xl border border-dark-700/60 bg-dark-900/40 backdrop-blur-sm p-4 md:p-6 hover:border-accent/40 hover:shadow-[0_0_30px_rgba(0,255,65,0.08)] transition-all duration-500">
+          <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none">
+            <div className="absolute top-0 -left-[100%] w-full h-full bg-gradient-to-r from-transparent via-accent/5 to-transparent skew-x-[-20deg] group-hover:animate-shine" />
           </div>
 
-          <h3 className="text-xl md:text-2xl font-bold text-gray-100 group-hover:text-accent transition-colors duration-300 mb-3 font-mono tracking-tight">
-            {article.title}
-          </h3>
-
-          <p className="text-sm text-gray-400 leading-relaxed mb-4 line-clamp-2">
-            {article.summary}
-          </p>
-
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex gap-2 flex-wrap">
-              {article.tags?.slice(0, 3).map((tag) => (
-                <span
-                  key={tag}
-                  className="px-2.5 py-1 text-xs rounded-full border border-neon-purple/20 bg-neon-purple/5 text-neon-purple font-mono hover:bg-neon-purple/15 transition-colors"
-                >
-                  #{tag}
-                </span>
-              ))}
+          <div className="relative z-10">
+            <div className="flex flex-wrap items-center gap-2 md:gap-3 text-xs text-gray-500 mb-3 font-mono">
+              <span className="inline-flex items-center gap-1.5 text-accent">
+                <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
+                {article.created_at?.split("T")[0] || "unknown"}
+              </span>
+              <span className="text-dark-600">|</span>
+              <span className="text-neon-blue">{article.category}</span>
+              <span className="text-dark-600">|</span>
+              <span className="text-gray-400">{article.views} 阅读</span>
             </div>
-            <span className="text-xs text-gray-600 font-mono">
-              {article.author}
-            </span>
-          </div>
-        </div>
 
-        <div className="hidden md:block absolute top-3 right-3 text-dark-700/30 text-xs font-mono select-none">
-          [{String(index + 1).padStart(2, "0")}]
+            <h2 className="text-xl md:text-2xl font-bold text-gray-100 group-hover:text-accent transition-colors duration-300 mb-3 font-mono tracking-tight">
+              {article.title}
+            </h2>
+
+            <p className="text-sm text-gray-400 leading-relaxed mb-4 line-clamp-2">
+              {article.summary}
+            </p>
+
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex gap-2 flex-wrap">
+                {article.tags?.slice(0, 3).map((tag) => <PostTag key={tag} tag={tag} />)}
+              </div>
+              <span className="text-xs text-gray-600 font-mono">
+                {article.author}
+              </span>
+            </div>
+          </div>
+
+          <div aria-hidden="true" className="post-number hidden md:block absolute top-3 right-3 text-dark-700/30 text-xs font-mono select-none" />
         </div>
-      </div>
-    </a>
+      </a>
+    </article>
   );
 }
 
@@ -448,37 +440,13 @@ function TrafficStats({ info }: { info: SiteInfo | null }) {
 
 // ─── Main Home Component ────────────────────────────────────────
 export default function Home({ articles, siteInfo }: HomeProps) {
-  // const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
-  const [showArticles, setShowArticles] = useState(false);
-  const heroRef = useRef<HTMLDivElement>(null);
-
-  // const handleMouseMove = useCallback((e: MouseEvent) => {
-  //   setMousePos({ x: e.clientX, y: e.clientY });
-  // }, []);
-
-  // useEffect(() => {
-  //   window.addEventListener("mousemove", handleMouseMove);
-  //   return () => window.removeEventListener("mousemove", handleMouseMove);
-  // }, [handleMouseMove]);
-
-  useEffect(() => {
-    const onScroll = () => {
-      if (window.scrollY > window.innerHeight * 0.2) {
-        setShowArticles(true);
-      }
-    };
-    // Also check immediately in case the page loads already scrolled down
-    if (window.scrollY > window.innerHeight * 0.2) {
-      setShowArticles(true);
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
-
-  const [compact, setCompact] = useState(() => matchMedia(compactHero).matches);
+  // CSS chooses the layout before the first paint. Only the random animations
+  // depend on browser state and must wait until after hydration.
+  const [animate, setAnimate] = useState(false);
   useEffect(() => {
     const query = matchMedia(compactHero);
-    const sync = () => setCompact(query.matches);
+    const sync = () => setAnimate(!query.matches);
+    sync();
     query.addEventListener("change", sync);
     return () => query.removeEventListener("change", sync);
   }, []);
@@ -488,21 +456,66 @@ export default function Home({ articles, siteInfo }: HomeProps) {
 
   return (
     <div className="relative">
-      {compact ? (
-        <section className="mobile-hero px-5 pt-8 pb-5 md:pt-4">
-          <div className="flex items-center gap-2 text-xs text-accent tracking-widest">
+      {animate && <MatrixRain />}
+      <section className="home-intro relative z-[3]">
+        {animate && <FloatingParticles />}
+        <div className="relative z-[4]">
+          <div className="home-compact flex items-center gap-2 text-xs text-accent tracking-widest">
             <span className="size-2 rounded-full bg-accent" /> HWT / BLOG
           </div>
-          <h1 className="mt-4 text-[clamp(1.75rem,8vw,2.5rem)] font-bold text-white tracking-tight">
-            惠文通的技术分享<span className="text-accent">_</span>
+          <div className="home-wide mb-6 inline-flex items-center gap-3 px-4 py-2 border border-accent/20 rounded-full bg-dark-900/60 backdrop-blur-sm">
+            <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
+            <span className="text-accent text-xs font-mono tracking-[0.2em]">
+              SYSTEM_INITIALIZED
+            </span>
+            <span className="w-2 h-2 rounded-full bg-accent/40" />
+          </div>
+
+          <h1 className="font-bold tracking-tight">
+            <span className="home-title text-[clamp(1.75rem,8vw,2.5rem)] text-white">惠文通的技术分享</span>
+            <span aria-hidden="true" className="home-compact text-[clamp(1.75rem,8vw,2.5rem)] text-accent">_</span>
+            <span aria-hidden="true" className="home-wide block text-7xl lg:text-8xl font-mono mb-6">
+              <span className="text-gray-100 glitch-text" data-text="HWT">
+                HWT
+              </span>
+              <span className="text-accent glitch-text mx-2" data-text=">">
+                &gt;
+              </span>
+              <span className="text-gray-100 glitch-text" data-text="BLOG">
+                BLOG
+              </span>
+            </span>
           </h1>
-          <p className="mt-2 text-sm text-gray-300">代码、文字，还有音乐与电影。</p>
-          <div className="mt-6 flex gap-3 text-sm md:mt-3">
+
+          <p className="home-compact mt-2 text-sm text-gray-300">代码、文字，还有音乐与电影。</p>
+          <div className="home-wide h-8 mb-8">
+            <TypewriterText
+              text="$惠文通的 代码 · 文字 · 音乐与电影的聚合作品。"
+              className="text-gray-400 font-mono text-sm md:text-base tracking-wider"
+            />
+          </div>
+
+          <div className="home-compact mt-6 flex gap-3 text-sm md:mt-3">
             <a className="inline-flex items-center min-h-11 rounded-lg bg-accent px-5 font-bold text-dark-950" href="/articles">浏览文章 →</a>
             <a className="inline-flex items-center min-h-11 rounded-lg border border-dark-600 bg-dark-900 px-5" href="/about">关于我</a>
           </div>
+          <div className="home-wide flex flex-wrap justify-center gap-4 mt-8">
+            <a
+              href="/articles"
+              className="group relative px-8 py-3 bg-accent/10 border border-accent/40 rounded-full text-accent font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:bg-accent/20 hover:border-accent hover:shadow-[0_0_30px_rgba(0,255,65,0.15)]"
+            >
+              <span className="relative z-10">$ explore_posts()</span>
+              <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/10 to-accent/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
+            </a>
+            <a
+              href="/about"
+              className="px-8 py-3 border border-dark-600 rounded-full text-gray-400 font-mono text-sm tracking-wider transition-all duration-300 hover:border-gray-500 hover:text-gray-200 hover:bg-dark-800/50"
+            >
+              $ about_me()
+            </a>
+          </div>
           <TrafficStats info={siteInfo} />
-          <dl className="mt-5 grid grid-cols-3 border-t border-white/10 pt-5">
+          <dl className="home-compact mt-5 grid grid-cols-3 border-t border-white/10 pt-5">
             {[["文章", totalArticles], ["文章阅读", totalViews], ["分类", siteInfo?.categories.length]].map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse items-center gap-1 border-white/10 not-first:border-l">
                 <dt className="text-xs text-gray-400">{label}</dt>
@@ -510,116 +523,42 @@ export default function Home({ articles, siteInfo }: HomeProps) {
               </div>
             ))}
           </dl>
-        </section>
-      ) : (
-          <>
-          <MatrixRain />
-          {/* <Spotlight mouseX={mousePos.x} mouseY={mousePos.y} /> */}
+        </div>
 
-          <section
-            ref={heroRef}
-            className="relative flex flex-col items-center justify-center min-h-screen px-4"
-            style={{ zIndex: 3 }}
-          >
-            <FloatingParticles />
+        <div className="home-wide"><ScrollIndicator /></div>
+      </section>
 
-            <div className="relative max-w-4xl mx-auto text-center" style={{ zIndex: 4 }}>
-              <div className="mb-6 inline-flex items-center gap-3 px-4 py-2 border border-accent/20 rounded-full bg-dark-900/60 backdrop-blur-sm">
-                <span className="w-2 h-2 rounded-full bg-accent animate-pulse" />
-                <span className="text-accent text-xs font-mono tracking-[0.2em]">
-                  SYSTEM_INITIALIZED
-                </span>
-                <span className="w-2 h-2 rounded-full bg-accent/40" />
-              </div>
+      <section className="home-wide relative z-[3] py-24 px-4">
+        <div className="max-w-4xl mx-auto">
+          <div className="grid grid-cols-3 gap-8 md:gap-16">
+            <AnimatedCounter target={totalArticles} label="ARTICLES" />
+            <AnimatedCounter target={totalViews} label="ARTICLE VIEWS" />
+            <AnimatedCounter target={siteInfo?.categories.length ?? 0} label="CATEGORIES" />
+          </div>
+        </div>
+      </section>
 
-              <h1 className="text-5xl sm:text-6xl md:text-7xl lg:text-8xl font-bold font-mono tracking-tight mb-6">
-                <span className="text-gray-100 glitch-text" data-text="HWT">
-                  HWT
-                </span>
-                <span className="text-accent glitch-text mx-2" data-text=">">
-                  &gt;
-                </span>
-                <span className="text-gray-100 glitch-text" data-text="BLOG">
-                  BLOG
-                </span>
-              </h1>
-
-              <div className="h-8 mb-8">
-                <TypewriterText
-                  text="$惠文通的 代码 · 文字 · 音乐与电影的聚合作品。"
-                  className="text-gray-400 font-mono text-sm md:text-base tracking-wider"
-                />
-              </div>
-
-              <div className="flex flex-wrap justify-center gap-4 mt-8">
-                <a
-                  href="/articles"
-                  className="group relative px-8 py-3 bg-accent/10 border border-accent/40 rounded-full text-accent font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:bg-accent/20 hover:border-accent hover:shadow-[0_0_30px_rgba(0,255,65,0.15)]"
-                >
-                  <span className="relative z-10">$ explore_posts()</span>
-                  <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/10 to-accent/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
-                </a>
-                <a
-                  href="/about"
-                  className="px-8 py-3 border border-dark-600 rounded-full text-gray-400 font-mono text-sm tracking-wider transition-all duration-300 hover:border-gray-500 hover:text-gray-200 hover:bg-dark-800/50"
-                >
-                  $ about_me()
-                </a>
-              </div>
-              <TrafficStats info={siteInfo} />
-            </div>
-
-            <ScrollIndicator />
-          </section>
-
-          <section
-            className={`relative py-24 px-4 transition-all duration-1000 ${
-              showArticles ? "opacity-100" : "opacity-0"
-            }`}
-            style={{ zIndex: 3 }}
-          >
-            <div className="max-w-4xl mx-auto">
-              <div className="grid grid-cols-3 gap-8 md:gap-16">
-                <AnimatedCounter target={totalArticles} label="ARTICLES" />
-                <AnimatedCounter target={totalViews} label="ARTICLE VIEWS" />
-                <AnimatedCounter target={siteInfo?.categories.length ?? 0} label="CATEGORIES" />
-              </div>
-            </div>
-          </section>
-
-          </>
-      )}
-      <section
-        className={`relative pt-6 pb-10 md:pt-0 md:pb-48 px-4 transition-all duration-1000 ${
-          compact || showArticles ? "opacity-100 translate-y-0" : "opacity-0 translate-y-16"
-        }`}
-        style={{ zIndex: 3 }}
-      >
+      <section className="relative z-[3] pt-6 pb-10 md:pt-0 md:pb-48 px-4">
         <div className="max-w-4xl mx-auto">
           <div className="flex items-center gap-4 mb-5 md:mb-10">
             <div className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
             <span className="text-accent font-mono text-sm tracking-[0.3em] flex items-center gap-2">
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
-              {compact ? "最新文章" : "LATEST_POSTS"}
+              <span className="home-compact">最新文章</span>
+              <span className="home-wide">LATEST_POSTS</span>
               <span className="w-1.5 h-1.5 rounded-full bg-accent animate-pulse" />
             </span>
             <div className="flex-1 h-px bg-gradient-to-r from-transparent via-accent/30 to-transparent" />
           </div>
 
-          <div className="space-y-5">
+          <div className="home-posts space-y-5">
             {articles.length === 0 ? (
               <div className="text-center py-20">
                 <div className="text-5xl mb-4 text-dark-600 font-mono">{">>>"}</div>
                 <p className="text-gray-600 font-mono text-sm">// No posts yet. Stay tuned.</p>
               </div>
             ) : (
-              (compact ? articles.slice(0, 5) : articles).map((article, i) => (
-                <ArticleItem
-                  key={article.id}
-                  article={article}
-                  index={i}
-                />
-              ))
+              articles.map(article => <ArticleItem key={article.id} article={article} />)
             )}
           </div>
 
@@ -629,7 +568,8 @@ export default function Home({ articles, siteInfo }: HomeProps) {
                 href="/articles"
                 className="inline-block group relative px-10 py-3 bg-transparent border border-dark-600 rounded-lg text-gray-400 font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:border-accent/50 hover:text-accent"
               >
-                <span className="relative z-10">{compact ? "查看全部文章 →" : "$ view_all_posts()"}</span>
+                <span className="home-compact relative z-10">查看全部文章 →</span>
+                <span className="home-wide relative z-10">$ view_all_posts()</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/5 to-accent/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
               </a>
             </div>
@@ -637,7 +577,7 @@ export default function Home({ articles, siteInfo }: HomeProps) {
         </div>
       </section>
 
-      {!compact && <div
+      {animate && <div
         className="fixed bottom-0 left-0 w-full h-32 pointer-events-none"
         style={{
           background: "linear-gradient(to top, rgba(10,10,15,1) 0%, transparent 100%)",

@@ -151,6 +151,8 @@ uv run main.py         # 或双击 start.bat
 
 首次上线此版本时需要同时重建前后端。前端容器启动时将 Vite 构建的 `index.html` 写入独立的 `hwt-web-shell` 卷。后端只读挂载该卷，通过 `HWT_INDEX_HTML` 定位模板。Nginx 代理公开网页并直接提供带哈希的脚本、样式和媒体。以后只更新前端时，模板会随新容器自动刷新。
 
+首页发布请运行 `npm run build`，它在 Vite 构建后执行 `scripts/prerender.mjs`，将同一套 React 首页、文章卡片和标签模板写入入口文件。FastAPI 每次请求用数据库里的最新文章填充模板，访客和搜索引擎收到相同的首页 HTML。浏览器通过 CSS 选择桌面或手机布局，React 用 `hydrateRoot` 复用已有内容并启动动画。前端构建完成后再运行后端测试，可以一并验证生产模板、文章链接和搜索引擎元数据。
+
 直接访问文章、列表或归档时，FastAPI 从数据库生成 HTML。React 启动后接管界面，普通站内链接无刷新切换。旧的 `/#focus` 在浏览器中转到 `/focus`，旧报告的 GET 请求从 `/api/focus/{id}` 永久重定向到 `/focus/{id}`。管理端的发布和删除接口保持不变。
 
 `HWT_SITE_URL` 默认使用 `https://hwthuiwentong.com`，用于规范网址、分享信息和站点地图。发布或删除内容后，`/sitemap.xml` 会自动更新，`/robots.txt` 指向该地图。站长平台可提交 `https://hwthuiwentong.com/sitemap.xml`。

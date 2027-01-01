@@ -1,5 +1,7 @@
 """Public HTML. The same document is served to readers, previews and crawlers."""
+import json
 import os
+import re
 from datetime import datetime, timedelta, timezone
 from functools import partial
 from html import escape
@@ -30,17 +32,49 @@ def link(path: str, label: str) -> str:
     return f'<a href="{escape(path)}">{escape(label)}</a>'
 
 
+def render_home(templates: dict, articles: list[dict]) -> str:
+    """Fill the React templates without reinterpreting placeholders in user text."""
+    if not articles:
+        return templates["empty"]
+
+    def card(item):
+        tags = "".join(
+            templates["tag"].replace("{{tag}}", escape(tag)) for tag in item["tags"][:3]
+        )
+
+        def field(match):
+            key = match[1]
+            if key == "tags":
+                return tags
+            if key == "date":
+                return item["created_at"].split("T")[0]
+            value = item[key]
+            return escape(str(value)) if value is not None else ""
+
+        return re.sub(r"\{\{(\w+)\}\}", field, templates["card"])
+
+    return templates["page"].replace("{{articles}}", "".join(map(card, articles)))
+
+
 def document(path: str, title: str, description: str, body: str, *, data=None, article=None):
     # Read the live Vite shell on every request so a frontend-only rebuild can
     # change hashed asset names without restarting the API.
     template = INDEX.read_text(encoding="utf-8")
+    before, marker, rest = template.partition('<script type="application/json" id="home-template">')
+    if marker:
+        templates, _, after = rest.partition("</script>")
+        template = before + after
     head = metadata(path, title, description, article)
-    nav = " ".join(link(url, label) for url, label in NAV.items())
-    main = f'<div class="reader"><nav>{nav}</nav><main>{body}</main></div>'
+    if path == "/" and marker:
+        main = render_home(json.loads(templates), data["articles"])
+        root = f'<div id="root" data-home>{main}</div>'
+    else:
+        nav = " ".join(link(url, label) for url, label in NAV.items())
+        root = f'<div id="root"><div class="reader"><nav>{nav}</nav><main>{body}</main></div></div>'
     initial = json_script({"path": path, **(data or {})}, "application/json", "initial-page")
     before, _, remainder = template.partition("<title>")
     html = before + head + remainder.partition("</title>")[2]
-    html = html.replace('<div id="root"></div>', f'<div id="root">{main}</div>{initial}', 1)
+    html = html.replace('<div id="root"></div>', root + initial, 1)
     return HTMLResponse(html, headers={"Cache-Control": "no-cache"})
 
 
