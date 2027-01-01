@@ -3,11 +3,23 @@ import { api } from "../api";
 import type { FocusItem } from "../types";
 import city from "../assets/focus-city.webp";
 
+function localDay(date: Date) {
+  const month = String(date.getMonth() + 1).padStart(2, "0");
+  const day = String(date.getDate()).padStart(2, "0");
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function recentWeek() {
+  const today = new Date();
+  const first = new Date(today);
+  first.setDate(first.getDate() - 6);
+  return { start: localDay(first), end: localDay(today) };
+}
+
 export default function Focus() {
   const [pages, setPages] = useState<FocusItem[]>();
-  const [month, setMonth] = useState("");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [preset, setPreset] = useState("week");
+  const [custom, setCustom] = useState({ start: "", end: "" });
   const [failed, setFailed] = useState(false);
   const [retry, setRetry] = useState(0);
 
@@ -21,7 +33,8 @@ export default function Focus() {
         const data = await api.getFocus();
         if (!active) return;
         setPages(data);
-        setMonth(value => data.some(item => item.report_date.startsWith(value)) ? value : "");
+        setPreset(value => value === "week" || value === "custom" ||
+          data.some(item => item.report_date.startsWith(value)) ? value : "");
         setFailed(false);
       } catch {
         if (active) setFailed(true);
@@ -40,16 +53,21 @@ export default function Focus() {
   }, [retry]);
 
   const months = [...new Set(pages?.map(page => page.report_date.slice(0, 7)))];
-  const hasRange = Boolean(start || end);
+  const month = preset === "week" || preset === "custom" ? "" : preset;
+  const { start, end } = preset === "week" ? recentWeek() : custom;
   const invalidRange = Boolean(start && end && start > end);
   const visible = pages?.filter(({ report_date: day }) =>
     day.startsWith(month) && (!start || day >= start) && (!end || day <= end)
   ) ?? [];
 
-  function selectMonth(value: string) {
-    setMonth(value);
-    setStart("");
-    setEnd("");
+  function selectPreset(value: string) {
+    setPreset(value);
+    setCustom({ start: "", end: "" });
+  }
+
+  function changeRange(start: string, end: string) {
+    setPreset(start || end ? "custom" : "");
+    setCustom({ start, end });
   }
   return (
     <div className="font-sans">
@@ -57,7 +75,7 @@ export default function Focus() {
         <span className="text-lg text-accent">❯ FOCUS</span>
         <div className="h-px flex-1 bg-dark-700" />
         <span aria-live="polite" className="text-xs text-gray-400">
-          {pages ? `${month || hasRange ? visible.length + " / " : ""}${pages.length} 篇` : "…"}
+          {pages ? `${preset ? visible.length + " / " : ""}${pages.length} 篇` : "…"}
         </span>
       </div>
       <header className="relative isolate overflow-hidden rounded-2xl border border-white/10 bg-dark-900 px-6 py-9 md:px-10 md:py-12">
@@ -72,10 +90,11 @@ export default function Focus() {
       <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
         <h2 className="mr-auto text-lg font-bold text-white">日期归档</h2>
         {!!months.length && <>
-          <select aria-label="按月份筛选" value={hasRange ? "custom" : month} onChange={event => selectMonth(event.target.value)}
+          <select aria-label="按日期筛选" value={preset} onChange={event => selectPreset(event.target.value)}
             className="h-11 rounded-lg border border-dark-600 bg-dark-900 px-3 text-sm text-gray-200 focus:border-accent">
+            <option value="week">最近一周</option>
             <option value="">全部月份</option>
-            {hasRange && <option value="custom" disabled>自定义范围</option>}
+            {preset === "custom" && <option value="custom" disabled>自定义范围</option>}
             {months.map(value => <option key={value} value={value}>{value.replace("-", " 年 ")} 月</option>)}
           </select>
           <div role="group" aria-label="按日期范围筛选"
@@ -83,17 +102,17 @@ export default function Focus() {
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
               开始日期
               <input type="date" value={start} aria-invalid={invalidRange}
-                onChange={event => { setMonth(""); setStart(event.target.value); }}
+                onChange={event => changeRange(event.target.value, end)}
                 className="h-11 min-w-0 rounded-lg border border-dark-600 bg-dark-900 px-2 text-gray-100 scheme-dark outline-none focus:border-accent aria-invalid:border-amber-400" />
             </label>
             <label className="flex min-w-0 flex-col gap-1 lg:flex-row lg:items-center lg:gap-2">
               结束日期
               <input type="date" value={end} aria-invalid={invalidRange}
-                onChange={event => { setMonth(""); setEnd(event.target.value); }}
+                onChange={event => changeRange(start, event.target.value)}
                 className="h-11 min-w-0 rounded-lg border border-dark-600 bg-dark-900 px-2 text-gray-100 scheme-dark outline-none focus:border-accent aria-invalid:border-amber-400" />
             </label>
           </div>
-          <button type="button" disabled={!month && !hasRange} onClick={() => selectMonth("")}
+          <button type="button" disabled={preset === "week"} onClick={() => selectPreset("week")}
             className="cursor-pointer text-sm text-accent hover:underline disabled:cursor-default disabled:text-gray-500 disabled:no-underline">重置</button>
         </>}
       </div>
