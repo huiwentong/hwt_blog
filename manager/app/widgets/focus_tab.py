@@ -1,10 +1,11 @@
 """Publish standalone dated pages to the Focus archive."""
 import re
+from html.parser import HTMLParser
 
 from PySide6.QtCore import QDate, Qt, QUrl
 from PySide6.QtGui import QDesktopServices
 from PySide6.QtWidgets import (
-    QDateEdit, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox,
+    QDateEdit, QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMenu, QMessageBox,
     QPushButton, QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget,
 )
 
@@ -20,6 +21,78 @@ def detect_date(*texts):
             if day.isValid():
                 return day
     return QDate.currentDate()
+
+
+def clean_subtitle(text):
+    text = re.sub(r"\.html?$", "", text.strip(), flags=re.I)
+    text = " ".join(DATE.sub(" ", text).split()).strip(" -_｜|·:：/，。—")
+    return text[:79] + "…" if len(text) > 80 else text
+
+
+class SubtitleParser(HTMLParser):
+    """Collect short text candidates without loading or executing the page."""
+    ignored = {"script", "style", "template", "svg", "noscript", "nav", "footer"}
+    blocks = {"title", "h1", "h2", "p"}
+
+    def __init__(self):
+        super().__init__()
+        self.skip = []
+        self.block = None
+        self.parts = []
+        self.candidates = {}
+
+    def handle_starttag(self, tag, attrs):
+        if tag in self.ignored:
+            self.skip.append(tag)
+        if self.skip:
+            return
+        if tag == "meta":
+            attrs = dict(attrs)
+            key = attrs.get("name") or attrs.get("property") or ""
+            if key.lower() in ("description", "og:description"):
+                self.record("description", attrs.get("content") or "")
+        elif tag in self.blocks:
+            self.finish_block()
+            self.block = tag
+        elif tag == "br" and self.block:
+            self.parts.append(" ")
+
+    def handle_data(self, data):
+        if self.skip:
+            return
+        if self.block:
+            self.parts.append(data)
+        elif data.strip() and "body" not in self.candidates:
+            self.record("body", data)
+
+    def handle_endtag(self, tag):
+        if self.skip:
+            if tag == self.skip[-1]:
+                self.skip.pop()
+        elif tag == self.block:
+            self.finish_block()
+
+    def finish_block(self):
+        if self.block:
+            self.record(self.block, "".join(self.parts))
+            self.parts.clear()
+            self.block = None
+
+    def record(self, key, text):
+        value = clean_subtitle(text)
+        if value and value not in {"社会关注", "社会热点", "未命名", "Untitled"}:
+            self.candidates.setdefault(key, value)
+
+
+def extract_subtitle(content, name):
+    parser = SubtitleParser()
+    parser.feed(content)
+    parser.close()
+    parser.finish_block()
+    for key in ("description", "h1", "title", "h2", "p", "body"):
+        if key in parser.candidates:
+            return parser.candidates[key]
+    return clean_subtitle(name)
 
 
 class FocusTab(QWidget):
@@ -60,6 +133,8 @@ class FocusTab(QWidget):
         self.table.setEditTriggers(QTableWidget.NoEditTriggers)
         self.table.verticalHeader().hide()
         self.table.cellDoubleClicked.connect(self._open)
+        self.table.setContextMenuPolicy(Qt.CustomContextMenu)
+        self.table.customContextMenuRequested.connect(self._show_context_menu)
         layout.addWidget(self.table)
         actions = QHBoxLayout()
         self.feedback = QLabel()
@@ -79,7 +154,8 @@ class FocusTab(QWidget):
             return
         name, title, self.content = result
         self.date.setDate(detect_date(name, title))
-        self.title.setText(DATE.sub("", title).strip(" -_｜|·:：/"))
+        self.title.setText(extract_subtitle(self.content, name))
+        self.status.setText(f"✓ 静态 H5 添加成功，待提交。{self.status.text()}")
         self.feedback.setText(f"待提交文件：{name}")
         self.submit.setEnabled(bool(self.content.strip()))
 
@@ -93,7 +169,7 @@ class FocusTab(QWidget):
         self.content = ""
         self.title.clear()
         self.submit.setEnabled(False)
-        self.status.setText(f"已发布 {day}，编号 {page['id']}")
+        self.status.setText(f"✓ 社会关注发布成功，{day}，编号 {page['id']}")
         self._refresh()
 
     def _refresh(self):
@@ -106,7 +182,18 @@ class FocusTab(QWidget):
         for row, page in enumerate(pages):
             for col, key in enumerate(("id", "report_date", "title")):
                 self.table.setItem(row, col, QTableWidgetItem(str(page[key])))
-        self.feedback.setText(f"共 {len(pages)} 篇，双击打开页面")
+        self.feedback.setText(f"共 {len(pages)} 篇，双击打开页面，右键删除")
+
+    def _show_context_menu(self, pos):
+        item = self.table.itemAt(pos)
+        if item is None:
+            return
+        self.table.selectRow(item.row())
+        menu = QMenu(self)
+        delete = menu.addAction("删除此页…")
+        if menu.exec(self.table.viewport().mapToGlobal(pos)) == delete:
+            self._delete()
+        menu.deleteLater()
 
     def _open(self):
         row = self.table.currentRow()
