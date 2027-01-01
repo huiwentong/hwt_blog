@@ -1,8 +1,7 @@
-import type { Page } from "../App";
+import { paths, type Page } from "../routes";
 
 interface NavbarProps {
   currentPage: Page;
-  onNavigate: (page: Page) => void;
 }
 
 const navItems = [
@@ -39,15 +38,14 @@ const LOGO_STYLES = `
 .animate-logo-glow { animation: logo-glow 3s ease-in-out infinite; }
 `;
 
-export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
+export default function Navbar({ currentPage }: NavbarProps) {
   const activePage = currentPage === "article" ? "articles" : currentPage;
 
-  const handleLogoClick = (e: React.MouseEvent<HTMLButtonElement>) => {
+  const handleLogoClick = (e: React.MouseEvent<HTMLAnchorElement>) => {
     const btn = e.currentTarget;
     btn.classList.remove("animate-logo-click");
     void btn.offsetWidth;
     btn.classList.add("animate-logo-click");
-    onNavigate("home");
   };
 
   return (
@@ -56,7 +54,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
       <header className="sticky top-0 z-50 bg-dark-950/90 md:backdrop-blur-md max-md:bg-dark-950 border-b border-dark-700">
         <div className="max-w-7xl mx-auto px-4 h-14 flex items-center justify-between">
           {/* Logo */}
-          <button
+          <a href="/"
             onClick={handleLogoClick}
             className="group relative flex items-center gap-2 font-bold tracking-widest"
           >
@@ -88,17 +86,16 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
             <span className="absolute inset-0 rounded-lg pointer-events-none overflow-hidden">
               <span className="absolute inset-0 rounded-lg bg-accent/0 group-active:bg-accent/25 transition-colors duration-150" />
             </span>
-          </button>
+          </a>
 
           <span className="mr-auto ml-3 border-l border-dark-600 pl-3 text-sm text-gray-300 md:hidden">
             技术分享
           </span>
           <nav aria-label="主导航" className="site-nav md:max-lg:mr-16">
             {navItems.map(item => (
-              <button
+              <a href={paths[item.key]}
                 key={item.key}
                 aria-current={activePage === item.key ? "page" : undefined}
-                onClick={() => onNavigate(item.key)}
                 className="flex flex-col md:flex-row items-center justify-center gap-1 md:gap-2 text-xs md:text-sm text-gray-400 hover:text-gray-100 aria-[current=page]:text-accent"
               >
                 <svg aria-hidden="true" className="size-5 md:size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinejoin="round" strokeLinecap="round">
@@ -106,7 +103,7 @@ export default function Navbar({ currentPage, onNavigate }: NavbarProps) {
                 </svg>
                 <span className="md:hidden">{item.title}</span>
                 <span className="hidden md:inline">{item.label}</span>
-              </button>
+              </a>
             ))}
           </nav>
         </div>

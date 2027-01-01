@@ -1,11 +1,13 @@
 import { useState, useEffect } from "react";
 import { api } from "../api";
 import type { ArticleMeta } from "../types";
+import { listPath } from "../routes";
 import ArticleCard from "../components/ArticleCard";
 
 interface ArticleListProps {
   initialArticles: ArticleMeta[] | null;
-  onNavigate: (page: "home" | "articles" | "article" | "tool" | "my" | "about", id?: number) => void;
+  number: number;
+  initialTotal?: number;
 }
 
 const PAGE_SIZE = 50;
@@ -14,9 +16,10 @@ function categoriesFor(items: ArticleMeta[]) {
   return [...new Set(items.map((item) => item.category))].sort();
 }
 
-export default function ArticleList({ initialArticles, onNavigate }: ArticleListProps) {
+export default function ArticleList({ initialArticles, number, initialTotal }: ArticleListProps) {
   const [articles, setArticles] = useState(() => initialArticles?.slice(0, PAGE_SIZE) ?? []);
   const [loading, setLoading] = useState(initialArticles === null);
+  const [total, setTotal] = useState(initialTotal ?? initialArticles?.length ?? 0);
   const [category, setCategory] = useState("");
   const [search, setSearch] = useState("");
   const [allCategories, setAllCategories] = useState(() => categoriesFor(articles));
@@ -25,9 +28,10 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
     let active = true;
     const refresh = async () => {
       try {
-        const { items } = await api.getArticles(1, PAGE_SIZE, category || undefined, search || undefined);
+        const { items, total } = await api.getArticles(category || search ? 1 : number, PAGE_SIZE, category || undefined, search || undefined);
         if (!active) return;
         setArticles(items);
+        setTotal(total);
         if (!category && !search) setAllCategories(categoriesFor(items));
       } catch {
         // Keep the last successful list visible on network errors.
@@ -41,7 +45,7 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
       active = false;
       clearTimeout(timer);
     };
-  }, [category, search]);
+  }, [category, search, number]);
 
   const handleCategoryClick = (cat: string) => {
     setCategory(cat === category ? "" : cat);
@@ -121,10 +125,15 @@ export default function ArticleList({ initialArticles, onNavigate }: ArticleList
               key={article.id}
               article={article}
               index={i}
-              onClick={(id) => onNavigate("article", id)}
             />
           ))}
         </div>
+      )}
+      {!category && !search && total > PAGE_SIZE && (
+        <nav aria-label="文章分页" className="flex items-center justify-between text-sm text-accent">
+          {number > 1 && <a href={listPath(number - 1)}>← 上一页</a>}
+          {number * PAGE_SIZE < total && <a className="ml-auto" href={listPath(number + 1)}>下一页 →</a>}
+        </nav>
       )}
     </div>
   );

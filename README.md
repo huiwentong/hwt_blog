@@ -138,12 +138,24 @@ uv run main.py         # 或双击 start.bat
 
 | 页面    | 路由       | 说明                             |
 |---------|------------|----------------------------------|
-| HOME    | home       | 综合主页，时间轴展示最新文章      |
-| ARTICLE | articles   | 博客文章列表 (分类过滤 + 搜索)    |
-| FOCUS   | #focus     | 社会关注汇报，按日期归档并显示每篇浏览次数 |
-| TOOL    | tool       | 自研工具分享                     |
-| MY      | my         | 音乐 / 照片 / 电影               |
-| ABOUT   | about      | 彩蛋页面，终端启动动画            |
+| HOME    | `/` | 综合主页，时间轴展示最新文章 |
+| ARTICLE | `/articles`、`/articles/page/2` | 每页 50 篇，支持分类和搜索 |
+| 文章正文 | `/articles/{id}` | 独立文章、目录、评论及相邻文章 |
+| FOCUS   | `/focus`、`/focus/archive` | 默认最近七天，日期归档提供全部历史报告 |
+| 关注报告 | `/focus/{id}` | 在新标签页中打开独立 HTML 报告 |
+| TOOL    | `/tools` | 自研工具分享 |
+| MY      | `/my` | 音乐 / 照片 / 电影 |
+| ABOUT   | `/about` | 彩蛋页面，终端启动动画 |
+
+### 公开网页与搜索引擎
+
+首次上线此版本时需要同时重建前后端。前端容器启动时将 Vite 构建的 `index.html` 写入独立的 `hwt-web-shell` 卷。后端只读挂载该卷，通过 `HWT_INDEX_HTML` 定位模板。Nginx 代理公开网页并直接提供带哈希的脚本、样式和媒体。以后只更新前端时，模板会随新容器自动刷新。
+
+直接访问文章、列表或归档时，FastAPI 从数据库生成 HTML。React 启动后接管界面，普通站内链接无刷新切换。旧的 `/#focus` 在浏览器中转到 `/focus`，旧报告的 GET 请求从 `/api/focus/{id}` 永久重定向到 `/focus/{id}`。管理端的发布和删除接口保持不变。
+
+`HWT_SITE_URL` 默认使用 `https://hwthuiwentong.com`，用于规范网址、分享信息和站点地图。发布或删除内容后，`/sitemap.xml` 会自动更新，`/robots.txt` 指向该地图。站长平台可提交 `https://hwthuiwentong.com/sitemap.xml`。
+
+本地开发先启动 FastAPI 再启动 Vite，通过 5173 端口验证网页。后端测试在 `backend` 目录运行 `uv run python -m unittest discover -s tests`，前端在 `frontend` 目录运行 `node --test tests/*.test.mjs` 和 `npm run build`。
 
 ---
 
@@ -205,13 +217,13 @@ uv run main.py         # 或双击 start.bat
 
 同一浏览器通过有效期一年的第一方 Cookie `hwt_visitor` 去重，每次访问续期。统计表只保存随机标识的摘要和汇总数字，不记录 IP 或访问轨迹。更换设备或浏览器、清除或禁用 Cookie 可能重复计算访客。
 
-全站计数及汇报浏览量从功能上线时开始累计。后端启动时自动建表，并为已有汇报补充初值为 0 的 `views` 字段。每次成功打开 `/api/focus/{id}` 时仅增加对应汇报的浏览次数，同日多篇按 ID 分开统计。数据保存在原有 SQLite 卷内。
+全站计数及汇报浏览量从功能上线时开始累计。后端启动时自动建表，并为已有汇报补充初值为 0 的 `views` 字段。每次打开 `/focus/{id}` 时增加对应汇报的浏览次数，同日多篇按 ID 分开统计。旧地址跳转和 HEAD 请求不重复计数。数据保存在原有 SQLite 卷内。
 
 ## 社会关注（Focus）
 
-访问 [社会关注](https://hwthuiwentong.com/#focus) 按日期查看已发布的 H5。Manager 的「社会关注」标签页与「工具」共用文件扫描和 COS 上传流程。选择 HTML 后核对日期、媒体上传结果和可选副标题，再点击「提交社会关注」。同日可发布多篇，后提交的显示在前。列表中双击可打开网页。
+访问 [社会关注](https://hwthuiwentong.com/focus) 按日期查看已发布的 H5。Manager 的「社会关注」标签页与「工具」共用文件扫描和 COS 上传流程。选择 HTML 后核对日期、媒体上传结果和可选副标题，再点击「提交社会关注」。同日可发布多篇，后提交的显示在前。列表中双击可打开网页。
 
-公开读取使用 `GET /api/focus` 和 `GET /api/focus/{id}`。提交和删除需要发布凭据。默认生产站点的 Manager 从本地 `manager/.focus-token` 读取，不要提交该文件。其他环境可分别配置 Manager 的 `HWT_FOCUS_TOKEN` 和后端的 `HWT_FOCUS_TOKEN_SHA256`（令牌的 SHA-256 十六进制摘要）。
+公开读取使用 `GET /api/focus` 和 `GET /focus/{id}`。提交和删除需要发布凭据。默认生产站点的 Manager 从本地 `manager/.focus-token` 读取，不要提交该文件。其他环境可分别配置 Manager 的 `HWT_FOCUS_TOKEN` 和后端的 `HWT_FOCUS_TOKEN_SHA256`（令牌的 SHA-256 十六进制摘要）。
 
 ## 前端图片和视频发布
 

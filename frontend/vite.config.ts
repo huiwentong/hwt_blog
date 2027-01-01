@@ -4,10 +4,29 @@ import tailwindcss from '@tailwindcss/vite'
 import published from './cos-media.json' with { type: 'json' }
 
 const mediaUrls = new Map<string, string>(Object.entries(published))
+const api = 'http://127.0.0.1:8000'
 const media = /\.(?:avif|bmp|gif|ico|jpe?g|png|svg|webp|avi|flv|m4v|mkv|mov|mp4|ogv|webm)$/i
 
 export default defineConfig({
-  plugins: [react(), tailwindcss()],
+  plugins: [react(), tailwindcss(), {
+    name: 'blog-documents',
+    // Use the same FastAPI pages locally, with Vite's HMR preamble in dev.
+    configureServer(server) {
+      server.middlewares.use(async (req, res, next) => {
+        const path = req.url?.split('?')[0] ?? ''
+        if (!/^\/(articles(?:\/.*)?|focus(?:\/archive)?|tools|my|about)?$/.test(path)) return next()
+        try {
+          const response = await fetch(api + path)
+          const html = await response.text()
+          res.statusCode = response.status
+          res.setHeader('Content-Type', response.headers.get('content-type') || 'text/html')
+          res.end(response.ok ? await server.transformIndexHtml(path, html) : html)
+        } catch (error) {
+          next(error)
+        }
+      })
+    },
+  }],
   build: {
     assetsInlineLimit: path => media.test(path) ? false : undefined,
   },
@@ -21,10 +40,8 @@ export default defineConfig({
     host: '0.0.0.0',
     port: 5173,
     proxy: {
-      '/api': {
-        target: 'http://localhost:8000',
-        changeOrigin: true,
-      },
+      '/api': { target: api, changeOrigin: true },
+      '^/(focus/[0-9]+|robots\\.txt|sitemap\\.xml)(\\?|$)': api,
     },
   },
 })

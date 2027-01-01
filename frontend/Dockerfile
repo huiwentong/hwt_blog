@@ -20,6 +20,9 @@ RUN mkdir -p /etc/nginx/ssl &&     openssl req -x509 -nodes -days 365 -newkey rs
 
 COPY --from=builder /app/dist /usr/share/nginx/html
 COPY nginx.conf /etc/nginx/conf.d/default.conf
+COPY pages.conf /etc/nginx/pages.conf
+COPY publish-shell.sh /docker-entrypoint.d/40-publish-shell.sh
+RUN mkdir -p /web-shell && sed -i 's/\r$//' /docker-entrypoint.d/40-publish-shell.sh && chmod +x /docker-entrypoint.d/40-publish-shell.sh
 
 EXPOSE 80 443
 CMD ["nginx", "-g", "daemon off;"]

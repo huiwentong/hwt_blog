@@ -1,4 +1,6 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import { currentPath, matchPath, type InitialPage } from "./routes";
+import { updateMetadata } from "./metadata";
 import { api } from "./api";
 import type { ArticleMeta, SiteInfo } from "./types";
 import { toolsPage, mediaPage } from "./api/pageData";
@@ -12,8 +14,6 @@ import Focus from "./pages/Focus";
 import Tool from "./pages/Tool";
 import My from "./pages/My";
 import About from "./pages/About";
-
-export type Page = "home" | "articles" | "article" | "tool" | "focus" | "my" | "about";
 
 function useSiteTraffic(route: string) {
   const [info, setInfo] = useState<SiteInfo | null>(null);
@@ -46,25 +46,32 @@ function useSiteTraffic(route: string) {
   return info;
 }
 
-function App() {
-  const [page, setPage] = useState<Page>(() => location.hash === "#focus" ? "focus" : "home");
-  const [articleId, setArticleId] = useState<number | null>(null);
-  const siteInfo = useSiteTraffic(page === "article" ? `article:${articleId}` : page);
+function App(props: { path: string; initial?: InitialPage }) {
+  const [{ path, initial }, setRoute] = useState(props);
+  const route = matchPath(path);
+  const page = route?.page;
+  const siteInfo = useSiteTraffic(page === "home" ? "home" : path);
+  const [homeArticles, setHomeArticles] = useState<ArticleMeta[] | null>(
+    page === "home" ? initial?.articles ?? null : null,
+  );
 
   useEffect(() => {
     void Promise.allSettled([toolsPage.load(), mediaPage.load()]);
-    function onHashChange() {
-      setPage(current => location.hash === "#focus" ? "focus" : current === "focus" ? "home" : current);
+    function sync() {
+      const next = currentPath();
+      setRoute(previous => previous.path === next ? previous : { path: next });
     }
-    window.addEventListener("hashchange", onHashChange);
-    return () => window.removeEventListener("hashchange", onHashChange);
+    window.addEventListener("popstate", sync);
+    window.addEventListener("hashchange", sync);
+    return () => {
+      window.removeEventListener("popstate", sync);
+      window.removeEventListener("hashchange", sync);
+    };
   }, []);
 
-  useEffect(() => {
-    document.title = page === "focus" ? "社会关注 · HWT BLOG" : "惠文通的技术分享-博客空间";
-  }, [page]);
-
-  const [homeArticles, setHomeArticles] = useState<ArticleMeta[] | null>(null);
+  useLayoutEffect(() => {
+    if (page && page !== "article") updateMetadata(page);
+  }, [page, path]);
 
   useEffect(() => {
     if (page !== "home") return;
@@ -75,36 +82,47 @@ function App() {
     return () => { active = false; };
   }, [page]);
 
-  const navigate = (p: Page, id?: number) => {
-    if (p === "focus") history.replaceState(null, "", "#focus");
-    else if (location.hash === "#focus") history.replaceState(null, "", location.pathname + location.search);
-    setPage(p);
-    if (id !== undefined) setArticleId(id);
-    window.scrollTo(0, 0);
-  };
+  // Only handle ordinary clicks on known application routes. Keep native
+  // browser behavior for new tabs, downloads, fragments and standalone reports.
+  function followLink(event: React.MouseEvent) {
+    if (event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey ||
+        event.altKey || event.shiftKey || !(event.target instanceof Element)) return;
+    const link = event.target.closest<HTMLAnchorElement>("a[href]");
+    if (!link || link.target || link.hasAttribute("download") || link.origin !== location.origin ||
+        link.hash || link.search || !matchPath(link.pathname)) return;
+    event.preventDefault();
+    if (link.href !== location.href) {
+      history.pushState(null, "", link.href);
+      setRoute({ path: link.pathname });
+    }
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }
 
   const renderPage = () => {
     switch (page) {
       case "articles":
-        return <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
+        return <ArticleList key={path} number={route?.number ?? 1} initialTotal={initial?.total}
+          initialArticles={initial?.articles ?? (route?.number ? null : homeArticles)} />;
       case "article":
-        return articleId ? <ArticleDetail id={articleId} onBack={() => navigate("articles")} onNavigate={(p, id) => navigate(p as Page, id)} /> : <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
+        return <ArticleDetail key={path} id={route!.id!} initial={initial} />;
       case "tool":
         return <Tool />;
       case "focus":
-        return <Focus />;
+        return <Focus key={path} archive={path === "/focus/archive"} initial={initial?.reports} />;
       case "my":
         return <My />;
       case "about":
         return <About />;
       case "home":
-        return <Home articles={homeArticles ?? []} siteInfo={siteInfo} onNavigate={navigate} />;
+        return <Home articles={homeArticles ?? []} siteInfo={siteInfo} />;
+      default:
+        return <p>页面不存在。<a href="/">返回首页</a></p>;
     }
   };
 
   return (
-    <div className="scanlines min-h-screen flex flex-col">
-      <Navbar currentPage={page} onNavigate={navigate} />
+    <div className="scanlines min-h-screen flex flex-col" onClick={followLink}>
+      <Navbar currentPage={page ?? "home"} />
       <MusicPlayer />
       <main className={page === "home" ? "flex-1 w-full" : "flex-1 w-full max-w-7xl mx-auto px-4 py-5 md:py-8"}>
         {renderPage()}

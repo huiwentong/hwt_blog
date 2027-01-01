@@ -7,7 +7,6 @@ const compactHero = "(width < 48rem), (pointer: coarse) and (height < 32rem)";
 interface HomeProps {
   articles: ArticleMeta[];
   siteInfo: SiteInfo | null;
-  onNavigate: (page: "home" | "articles" | "article" | "tool" | "my" | "about", id?: number) => void;
 }
 
 // ─── Matrix Rain Canvas ─────────────────────────────────────────
@@ -268,13 +267,11 @@ function FloatingParticles() {
 function ArticleItem({
   article,
   index,
-  onClick,
 }: {
   article: ArticleMeta;
   index: number;
-  onClick: (id: number) => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
+  const ref = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(false);
 
   useEffect(() => {
@@ -294,13 +291,12 @@ function ArticleItem({
   }, []);
 
   return (
-    <div
+    <a href={`/articles/${article.id}`}
       ref={ref}
-      className={`group cursor-pointer max-md:opacity-100 max-md:translate-y-0 md:transition-all md:duration-700 ease-out ${
+      className={`block group cursor-pointer max-md:opacity-100 max-md:translate-y-0 md:transition-all md:duration-700 ease-out ${
         visible ? "opacity-100 translate-y-0" : "opacity-0 translate-y-12"
       }`}
       style={{ transitionDelay: `${Math.min(index, 3) * 100}ms` }}
-      onClick={() => onClick(article.id)}
     >
       <div className="relative overflow-hidden rounded-xl border border-dark-700/60 bg-dark-900/40 backdrop-blur-sm p-4 md:p-6 hover:border-accent/40 hover:shadow-[0_0_30px_rgba(0,255,65,0.08)] transition-all duration-500">
         <div className="absolute inset-0 opacity-0 group-hover:opacity-100 transition-opacity duration-700 pointer-events-none">
@@ -348,7 +344,7 @@ function ArticleItem({
           [{String(index + 1).padStart(2, "0")}]
         </div>
       </div>
-    </div>
+    </a>
   );
 }
 
@@ -451,7 +447,7 @@ function TrafficStats({ info }: { info: SiteInfo | null }) {
 }
 
 // ─── Main Home Component ────────────────────────────────────────
-export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
+export default function Home({ articles, siteInfo }: HomeProps) {
   // const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [showArticles, setShowArticles] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
@@ -502,8 +498,8 @@ export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
           </h1>
           <p className="mt-2 text-sm text-gray-300">代码、文字，还有音乐与电影。</p>
           <div className="mt-6 flex gap-3 text-sm md:mt-3">
-            <button className="rounded-lg bg-accent px-5 font-bold text-dark-950" onClick={() => onNavigate("articles")}>浏览文章 →</button>
-            <button className="rounded-lg border border-dark-600 bg-dark-900 px-5" onClick={() => onNavigate("about")}>关于我</button>
+            <a className="inline-flex items-center min-h-11 rounded-lg bg-accent px-5 font-bold text-dark-950" href="/articles">浏览文章 →</a>
+            <a className="inline-flex items-center min-h-11 rounded-lg border border-dark-600 bg-dark-900 px-5" href="/about">关于我</a>
           </div>
           <TrafficStats info={siteInfo} />
           <dl className="mt-5 grid grid-cols-3 border-t border-white/10 pt-5">
@@ -556,19 +552,19 @@ export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
               </div>
 
               <div className="flex flex-wrap justify-center gap-4 mt-8">
-                <button
-                  onClick={() => onNavigate("articles")}
+                <a
+                  href="/articles"
                   className="group relative px-8 py-3 bg-accent/10 border border-accent/40 rounded-full text-accent font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:bg-accent/20 hover:border-accent hover:shadow-[0_0_30px_rgba(0,255,65,0.15)]"
                 >
                   <span className="relative z-10">$ explore_posts()</span>
                   <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/10 to-accent/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
-                </button>
-                <button
-                  onClick={() => onNavigate("about")}
+                </a>
+                <a
+                  href="/about"
                   className="px-8 py-3 border border-dark-600 rounded-full text-gray-400 font-mono text-sm tracking-wider transition-all duration-300 hover:border-gray-500 hover:text-gray-200 hover:bg-dark-800/50"
                 >
                   $ about_me()
-                </button>
+                </a>
               </div>
               <TrafficStats info={siteInfo} />
             </div>
@@ -622,7 +618,6 @@ export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
                   key={article.id}
                   article={article}
                   index={i}
-                  onClick={(id) => onNavigate("article", id)}
                 />
               ))
             )}
@@ -630,13 +625,13 @@ export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
 
           {articles.length > 0 && (
             <div className="text-center mt-10">
-              <button
-                onClick={() => onNavigate("articles")}
-                className="group relative px-10 py-3 bg-transparent border border-dark-600 rounded-lg text-gray-400 font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:border-accent/50 hover:text-accent"
+              <a
+                href="/articles"
+                className="inline-block group relative px-10 py-3 bg-transparent border border-dark-600 rounded-lg text-gray-400 font-mono text-sm tracking-wider overflow-hidden transition-all duration-300 hover:border-accent/50 hover:text-accent"
               >
                 <span className="relative z-10">{compact ? "查看全部文章 →" : "$ view_all_posts()"}</span>
                 <div className="absolute inset-0 bg-gradient-to-r from-accent/0 via-accent/5 to-accent/0 translate-x-[-100%] group-hover:translate-x-[100%] transition-transform duration-700" />
-              </button>
+              </a>
             </div>
           )}
         </div>

@@ -3,12 +3,11 @@ import type { ArticleMeta } from "../types";
 interface ArticleCardProps {
   article: ArticleMeta;
   index: number;
-  onClick: (id: number) => void;
 }
 
-export default function ArticleCard({ article, index, onClick }: ArticleCardProps) {
+export default function ArticleCard({ article, index }: ArticleCardProps) {
   return (
-    <div className="flex items-start gap-4 group cursor-pointer" onClick={() => onClick(article.id)}>
+    <a href={`/articles/${article.id}`} className="flex items-start gap-4 group cursor-pointer">
       {/* timeline dot + line */}
       <div className="hidden md:flex flex-col items-center shrink-0">
         <div className="w-4 h-4 rounded-full border-2 border-accent bg-dark-950 group-hover:bg-accent transition-colors z-10" />
@@ -51,6 +50,6 @@ export default function ArticleCard({ article, index, onClick }: ArticleCardProp
           </span>
         </div>
       </div>
-    </div>
+    </a>
   );
 }

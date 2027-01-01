@@ -5,7 +5,7 @@ from sqlalchemy import func, text
 from contextlib import asynccontextmanager
 
 from app.database import engine, get_db, Base
-from app.routers import articles, comments, tools, media, focus
+from app.routers import articles, comments, tools, media, focus, pages
 from app.schemas import SiteInfoResponse, CategoryCount
 from app.models import Article, Comment, ToolItem, MediaItem, H5Page, SiteTraffic
 from app.traffic import record_visit
@@ -64,6 +64,7 @@ app.include_router(comments.router, prefix="/api")
 app.include_router(tools.router, prefix="/api")
 app.include_router(focus.router, prefix="/api")
 app.include_router(media.router, prefix="/api")
+app.include_router(pages.router)
 
 
 @app.post("/api/visits", status_code=204)

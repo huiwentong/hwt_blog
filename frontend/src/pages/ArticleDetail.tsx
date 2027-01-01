@@ -1,4 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useLayoutEffect } from "react";
+import type { InitialPage } from "../routes";
+import { updateMetadata } from "../metadata";
 import { api } from "../api";
 import type { ArticleMeta, Comment } from "../types";
 import ReactMarkdown from "react-markdown";
@@ -9,8 +11,7 @@ import Sidebar from "../components/Sidebar";
 
 interface ArticleDetailProps {
   id: number;
-  onBack: () => void;
-  onNavigate: (page: string, id?: number) => void;
+  initial?: InitialPage;
 }
 
 function parseUA(ua: string): { os: string; browser: string } {
@@ -50,32 +51,31 @@ function parseUA(ua: string): { os: string; browser: string } {
   return { os, browser };
 }
 
-export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailProps) {
-  const [article, setArticle] = useState<ArticleMeta | null>(null);
+export default function ArticleDetail({ id, initial }: ArticleDetailProps) {
+  const [article, setArticle] = useState<ArticleMeta | null>(initial?.article ?? null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [newAuthor, setNewAuthor] = useState("");
   const [newComment, setNewComment] = useState("");
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(!initial?.article);
   const [submitting, setSubmitting] = useState(false);
   const [submitted, setSubmitted] = useState(false);
 
-  const [adjacent, setAdjacent] = useState<{ prev: { id: number; title: string } | null; next: { id: number; title: string } | null }>({ prev: null, next: null });
+  const [adjacent, setAdjacent] = useState(initial?.adjacent ?? { prev: null, next: null });
+  const read = useRef<ReturnType<typeof api.getArticle> | null>(null);
+
+  useLayoutEffect(() => {
+    updateMetadata("article", article ?? undefined);
+  }, [article]);
 
   useEffect(() => {
-    setLoading(true);
-    Promise.all([
-      api.getArticle(id),
-      api.getComments(id),
-      api.getAdjacentArticles(id),
-    ])
-      .then(([a, c, adj]) => {
-        setArticle(a);
-        setComments(c);
-        setAdjacent(adj);
-        document.title = `${a.title} — 惠文通的技术分享-博客空间`;
-      })
-      .catch(() => {})
-      .finally(() => setLoading(false));
+    let active = true;
+    // The details endpoint records a read. Reuse it if StrictMode replays this effect.
+    read.current ??= api.getArticle(id);
+    read.current.then(a => { if (active) setArticle(a); })
+      .catch(() => {}).finally(() => { if (active) setLoading(false); });
+    api.getComments(id).then(c => { if (active) setComments(c); }).catch(() => {});
+    api.getAdjacentArticles(id).then(a => { if (active) setAdjacent(a); }).catch(() => {});
+    return () => { active = false; };
   }, [id]);
 
   const handlePostComment = async () => {
@@ -109,9 +109,9 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
     return (
       <div className="text-center py-20">
         <p className="text-gray-600 font-mono text-sm">// Article not found</p>
-        <button onClick={onBack} className="mt-4 text-accent underline font-mono text-sm">
+        <a href="/articles" className="touch-link inline-flex items-center mt-4 text-accent underline font-mono text-sm">
           $ go_back()
-        </button>
+        </a>
       </div>
     );
   }
@@ -120,12 +120,11 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
     <div className="flex flex-col lg:flex-row gap-8">
       {/* Main article */}
       <div className="flex-1 min-w-0">
-        <button
-          onClick={onBack}
-          className="flex items-center gap-1 text-sm text-gray-500 hover:text-accent font-mono mb-2 md:mb-6 transition-colors"
+        <a href="/articles"
+          className="touch-link flex items-center gap-1 text-sm text-gray-500 hover:text-accent font-mono mb-2 md:mb-6 transition-colors"
         >
           ← 返回文章列表
-        </button>
+        </a>
 
         <article className="terminal-card rounded-lg p-4 md:p-8">
           {/* Header */}
@@ -195,11 +194,7 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
           {/* Previous / Next Navigation */}
           <nav className="flex flex-col sm:flex-row items-stretch justify-between gap-3 sm:gap-4">
             {adjacent.next ? (
-              <button
-                onClick={() => {
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                  onNavigate("article", adjacent.next!.id);
-                }}
+              <a href={`/articles/${adjacent.next.id}`}
                 className="group relative flex-1 flex flex-col items-start gap-1.5 p-4 sm:p-5 rounded-xl border border-dark-700 bg-dark-800/30 overflow-hidden transition-all duration-500 hover:border-accent/40 hover:bg-dark-800/80 hover:shadow-[0_0_25px_-5px_rgba(0,255,255,0.15)] text-left"
               >
                 {/* Background gradient that slides in on hover */}
@@ -224,17 +219,13 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
 
                 {/* Bottom border accent that expands on hover */}
                 <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-[2px] bg-gradient-to-r from-transparent via-accent/60 to-transparent group-hover:w-3/4 transition-all duration-500 rounded-full" />
-              </button>
+              </a>
             ) : (
               <div className="flex-1" />
             )}
 
             {adjacent.prev ? (
-              <button
-                onClick={() => {
-                  window.scrollTo({ top: 0, behavior: "instant" });
-                  onNavigate("article", adjacent.prev!.id);
-                }}
+              <a href={`/articles/${adjacent.prev.id}`}
                 className="group relative flex-1 flex flex-col items-end gap-1.5 p-4 sm:p-5 rounded-xl border border-dark-700 bg-dark-800/30 overflow-hidden transition-all duration-500 hover:border-neon-blue/40 hover:bg-dark-800/80 hover:shadow-[0_0_25px_-5px_rgba(0,150,255,0.15)] text-right"
               >
                 {/* Background gradient */}
@@ -259,7 +250,7 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
 
                 {/* Bottom border accent */}
                 <span className="absolute bottom-0 left-1/2 -translate-x-1/2 w-0 h-[2px] bg-gradient-to-r from-transparent via-neon-blue/60 to-transparent group-hover:w-3/4 transition-all duration-500 rounded-full" />
-              </button>
+              </a>
             ) : (
               <div className="flex-1" />
             )}
@@ -339,7 +330,7 @@ export default function ArticleDetail({ id, onBack, onNavigate }: ArticleDetailP
 
       {/* Sidebar */}
       <div className="w-full lg:w-72 shrink-0 lg:sticky top-24 self-start">
-        <Sidebar type="article" articleId={id} content={article.content} onArticleClick={(newId) => { window.scrollTo({ top: 0, behavior: "instant" }); onNavigate("article", newId); }} />
+        <Sidebar type="article" articleId={id} content={article.content} />
       </div>
     </div>
   );

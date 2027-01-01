@@ -17,9 +17,9 @@ function recentWeek() {
   return { start: localDay(first), end: localDay(today) };
 }
 
-export default function Focus() {
-  const [pages, setPages] = useState<FocusItem[]>();
-  const [preset, setPreset] = useState("week");
+export default function Focus({ archive, initial }: { archive: boolean; initial?: FocusItem[] }) {
+  const [pages, setPages] = useState<FocusItem[] | undefined>(initial);
+  const [preset, setPreset] = useState(archive ? "" : "week");
   const [custom, setCustom] = useState({ start: "", end: "" });
   const [failed, setFailed] = useState(false);
   const [refresh, setRefresh] = useState(0);
@@ -99,7 +99,7 @@ export default function Focus() {
         <p className="relative mt-3 text-sm text-gray-300">按日记录，回看社会热点</p>
       </header>
       <div className="mt-8 mb-4 flex flex-wrap items-center gap-3">
-        <h2 className="mr-auto text-lg font-bold text-white">日期归档</h2>
+        <h2 className="mr-auto text-lg font-bold text-white"><a href="/focus/archive" title="查看全部月份">日期归档</a></h2>
         {!!months.length && <>
           <select aria-label="按日期筛选" value={preset} onChange={event => selectPreset(event.target.value)}
             className="h-11 rounded-lg border border-dark-600 bg-dark-900 px-3 text-sm text-gray-200 focus:border-accent">
@@ -137,7 +137,7 @@ export default function Focus() {
       <ol className="ml-2 border-l border-dark-600">
         {visible.map(page => (
           <li key={page.id} className="relative pb-4 pl-5 md:pl-8">
-            <a href={`/api/focus/${page.id}`} target="_blank" rel="noopener noreferrer"
+            <a href={`/focus/${page.id}`} target="_blank" rel="noopener noreferrer"
               onClick={refreshAfterOpen} onAuxClick={event => { if (event.button === 1) refreshAfterOpen(); }}
               className="group flex flex-wrap items-center justify-end gap-3 rounded-xl border border-dark-600 bg-dark-900 p-5 transition-colors hover:border-accent/70 focus-visible:outline-accent md:flex-nowrap md:gap-6 md:px-7">
               <span aria-hidden="true" className="absolute -left-1.5 size-3 rounded-full border-2 border-dark-950 bg-accent ring-1 ring-accent/40" />

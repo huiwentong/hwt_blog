@@ -317,11 +317,42 @@ body {
   100% { transform: translate(0); }
 }
 
+/* Readable at first paint and when JavaScript is unavailable. */
+.reader {
+  max-width: 64rem;
+  margin: auto;
+  padding: 1.5rem;
+  line-height: 1.8;
+}
+.reader nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+.reader a {
+  color: var(--color-accent);
+}
+.reader h1, .reader h2 {
+  margin-block: 1.5rem .5rem;
+  font-size: 1.25rem;
+  font-weight: 700;
+}
+.reader h1 {
+  font-size: 1.75rem;
+}
+.reader article {
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--color-dark-700);
+  margin-bottom: 1rem;
+}
+.reader .prose {
+  margin-top: 1.5rem;
+}
 .site-nav {
   display: flex;
   gap: .25rem;
 }
-.site-nav button {
+.site-nav a {
   padding: .5rem .75rem;
   border-radius: .5rem;
 }
@@ -346,7 +377,7 @@ main {
 }
 
 @media (48rem <= width < 64rem) {
-  .site-nav button {
+  .site-nav a {
     padding-inline: .45rem;
   }
 }
@@ -370,7 +401,7 @@ main {
     background: var(--color-dark-900);
     border-top: 1px solid var(--color-dark-600);
   }
-  .site-nav button {
+  .site-nav a {
     padding: 0;
     border-radius: 0;
   }
@@ -389,7 +420,7 @@ main {
   }
 }
 @media (width < 48rem), (pointer: coarse) {
-  main button, main input {
+  main button, main input, main a.touch-link {
     min-height: 44px;
   }
   main :is(input, textarea) {

@@ -28,7 +28,7 @@ def list_articles(
             | Article.tags.ilike(like)
         )
     total = q.count()
-    items = q.order_by(Article.created_at.desc()).offset((page - 1) * limit).limit(limit).all()
+    items = q.order_by(Article.created_at.desc(), Article.id.desc()).offset((page - 1) * limit).limit(limit).all()
 
     def to_resp(a: Article) -> ArticleResponse:
         comment_count = db.query(func.count(Comment.id)).filter(Comment.article_id == a.id).scalar() or 0
@@ -59,7 +59,10 @@ def get_article(article_id: int, db: Session = Depends(get_db)):
     if not article:
         from fastapi import HTTPException
         raise HTTPException(status_code=404, detail="Article not found")
-    article.views += 1
+    # A read must not modify the publication timestamp used by search engines.
+    db.query(Article).filter(Article.id == article_id).update({
+        Article.views: Article.views + 1, Article.updated_at: Article.updated_at,
+    })
     db.commit()
     db.refresh(article)
     comment_count = db.query(func.count(Comment.id)).filter(Comment.article_id == article.id).scalar() or 0

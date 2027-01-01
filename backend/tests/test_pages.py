@@ -1,0 +1,123 @@
+import json
+import re
+from datetime import date, datetime
+from unittest import IsolatedAsyncioTestCase
+from xml.etree import ElementTree as ET
+
+from httpx import ASGITransport, AsyncClient
+from sqlalchemy import create_engine
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+from app.database import Base, get_db
+from app.main import app
+from app.models import Article, FocusPage
+from app.seo import SITE_URL
+
+
+class PublicPageTests(IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        engine = create_engine("sqlite://", poolclass=StaticPool, connect_args={"check_same_thread": False})
+        self.addCleanup(engine.dispose)
+        Base.metadata.create_all(engine)
+
+        def db_override():
+            with Session(engine) as db:
+                yield db
+
+        app.dependency_overrides[get_db] = db_override
+        self.addCleanup(app.dependency_overrides.pop, get_db)
+        self.http = await self.enterAsyncContext(AsyncClient(
+            transport=ASGITransport(app=app), base_url="https://testserver",
+        ))
+        with Session(engine) as db:
+            db.add(Article(
+                id=1, title='中文 <测试> "翻页"', summary="第一篇", author="作者",
+                content="## 数据表\n\n|甲|乙|\n|---|---|\n|1|2|\n\n**正文**\n\n"
+                        "<script>bad()</script>\n\n<img src='/cover.png' onerror='bad()'>",
+                updated_at=datetime(2024, 5, 12),
+            ))
+            db.add_all([Article(id=i, title=f"文章{i}", summary="摘要", content="内容") for i in range(2, 52)])
+            db.add(FocusPage(
+                id=7, report_date=date(2023, 1, 1), title="旧日报 & 观察",
+                content='<html><head><title>旧标题</title><link rel="canonical" href="old">'
+                        '<meta name="description" content="old"><style>body{color:white}</style></head>'
+                        '<body><a class="brand" href="#top">HWT<span>DAILY</span></a><p>报告正文</p></body></html>',
+            ))
+            db.commit()
+        self.engine = engine
+
+    async def test_article_without_javascript(self):
+        response = await self.http.get("/articles/1")
+        self.assertEqual(response.status_code, 200)
+        html = response.text
+        self.assertIn(f'rel="canonical" href="{SITE_URL}/articles/1"', html)
+        self.assertIn('<meta name="description" content="第一篇">', html)
+        self.assertIn('name="baidu-site-verification"', html)
+        self.assertIn('<h1>中文 &lt;测试&gt; &quot;翻页&quot;</h1>', html)
+        self.assertIn("<strong>正文</strong>", html)
+        self.assertIn("<table>", html)
+        self.assertIn('href="/articles/2"', html)
+        self.assertNotIn("<script>bad()", html)
+        self.assertNotIn("onerror=", html.partition('id="initial-page"')[0])
+        schema = json.loads(re.search(r'id="post-schema">(.*?)</script>', html)[1])
+        self.assertEqual(schema["headline"], '中文 <测试> "翻页"')
+        self.assertEqual(schema["dateModified"], "2024-05-12T00:00:00+00:00")
+        # Only the existing client detail call should count the read.
+        data = (await self.http.get("/api/articles/1")).json()
+        self.assertEqual(data["views"], 1)
+        self.assertEqual(data["updated_at"], "2024-05-12T00:00:00")
+
+    async def test_real_links_and_pagination(self):
+        home = (await self.http.get("/")).text
+        self.assertIn('href="/articles/51"', home)
+        self.assertIn('href="/focus"', home)
+        self.assertIn('href="/articles/page/2"', (await self.http.get("/articles")).text)
+        last = (await self.http.get("/articles/page/2")).text
+        self.assertIn('href="/articles/1"', last)
+        self.assertNotIn('href="/articles/51"', last)
+        self.assertNotIn('href="/articles/page/3"', last)
+        for path in ("/articles/0001", "/articles/page/1"):
+            self.assertEqual((await self.http.get(path)).status_code, 301)
+
+    async def test_report_and_legacy_url_count_once(self):
+        self.assertIn('href="/focus/archive"', (await self.http.get("/focus")).text)
+        self.assertIn('href="/focus/7"', (await self.http.get("/focus/archive")).text)
+        await self.http.post("/api/visits")
+        self.assertEqual((await self.http.head("/focus/7")).status_code, 200)
+        legacy = await self.http.get("/api/focus/7")
+        self.assertEqual(legacy.status_code, 301)
+        self.assertEqual(legacy.headers["location"], "/focus/7")
+        page = await self.http.get("/focus/7")
+        self.assertIn("sandbox", page.headers["content-security-policy"])
+        self.assertIn("报告正文", page.text)
+        self.assertIn("<style>body{color:white}</style>", page.text)
+        self.assertIn(f'href="{SITE_URL}/focus"', page.text)
+        self.assertIn(f'href="{SITE_URL}/focus/7"', page.text)
+        self.assertEqual(page.text.count('rel="canonical"'), 1)
+        self.assertEqual(page.text.count('name="description"'), 1)
+        self.assertIn("<title>2023-01-01 · 旧日报 &amp; 观察</title>", page.text)
+        info = (await self.http.get("/api/site-info")).json()
+        self.assertEqual((info["total_visitors"], info["total_visits"]), (1, 2))
+        self.assertEqual((await self.http.get("/api/focus")).json()[0]["views"], 1)
+
+    async def test_current_sitemap_and_missing_pages(self):
+        robots = await self.http.get("/robots.txt")
+        self.assertIn("text/plain", robots.headers["content-type"])
+        self.assertIn(f"Sitemap: {SITE_URL}/sitemap.xml", robots.text)
+        sitemap = await self.http.get("/sitemap.xml")
+        self.assertIn("application/xml", sitemap.headers["content-type"])
+        urls = [node.text for node in ET.fromstring(sitemap.content).iterfind("{*}url/{*}loc")]
+        self.assertEqual(len(urls), len(set(urls)))
+        for path in ["/", "/articles", "/articles/1", "/articles/page/2", "/focus", "/focus/7"]:
+            self.assertIn(SITE_URL + path, urls)
+        self.assertNotIn("/api/", sitemap.text)
+        with Session(self.engine) as db:
+            db.delete(db.get(FocusPage, 7))
+            db.delete(db.get(Article, 51))
+            db.commit()
+        updated = (await self.http.get("/sitemap.xml")).text
+        for path in ["/focus/7", "/articles/51", "/articles/page/2", "/articles/0", "/missing",
+                     "/focus/invalid", "/articles/123456789012345678901234"]:
+            self.assertNotIn(SITE_URL + path + "</loc>", updated)
+            self.assertEqual((await self.http.get(path)).status_code, 404)

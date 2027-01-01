@@ -53,7 +53,7 @@ class TrafficTests(TestCase):
             cookie = SimpleCookie(response.headers["set-cookie"])[VISITOR_COOKIE]
             self.assertTrue(cookie["httponly"])
             self.assertTrue(cookie["secure"])
-            self.assertEqual(cookie["path"], "/api")
+            self.assertEqual(cookie["path"], "/")
             returning = request(f"{VISITOR_COOKIE}={cookie.value}")
             visit(returning, Response(), db)
             h5_page("demo", returning, db)
@@ -72,7 +72,7 @@ class TrafficTests(TestCase):
             view_focus(1, request(prefetch=True), db)
             self.assertEqual(get_site_info(db).total_visits, 0)
             self.assertEqual([p.views for p in list_focus(db)], [0, 0])
-            self.assertEqual(view_focus(1, request(), db).body, b"<p>A</p>")
+            self.assertIn(b"<p>A</p>", view_focus(1, request(), db).body)
 
         run_migration()
         with Session(self.engine) as db:

@@ -13,7 +13,6 @@ interface SidebarProps {
   articleId?: number;
   content?: string;          // markdown content for TOC parsing
   onCategoryClick?: (category: string) => void;
-  onArticleClick?: (id: number) => void;
 }
 
 function parseToc(content: string): TocItem[] {
@@ -35,7 +34,7 @@ function parseToc(content: string): TocItem[] {
   return items;
 }
 
-export default function Sidebar({ type, articleId, content, onCategoryClick, onArticleClick }: SidebarProps) {
+export default function Sidebar({ type, articleId, content, onCategoryClick }: SidebarProps) {
   const [siteInfo, setSiteInfo] = useState<SiteInfo | null>(null);
   const [comments, setComments] = useState<Comment[]>([]);
   const [recentArticles, setRecentArticles] = useState<ArticleMeta[]>([]);
@@ -174,10 +173,10 @@ export default function Sidebar({ type, articleId, content, onCategoryClick, onA
         </div>
         <div className="space-y-2">
           {recentArticles.slice(0, 5).map((a) => (
-            <button
+            <a
               key={a.id}
-              onClick={() => onArticleClick?.(a.id)}
-              className="block w-full text-left text-xs font-mono text-gray-400 hover:text-accent transition-all duration-200 group"
+              href={`/articles/${a.id}`}
+              className="touch-link block w-full text-left text-xs font-mono text-gray-400 hover:text-accent transition-all duration-200 group"
             >
               <span className="text-gray-600 group-hover:text-accent/60 transition-colors">
                 {a.created_at?.split("T")[0]}
@@ -187,7 +186,7 @@ export default function Sidebar({ type, articleId, content, onCategoryClick, onA
                 {a.title.length > 24 ? a.title.slice(0, 24) + "…" : a.title}
                 <span className="absolute bottom-0 left-0 w-0 h-[1px] bg-accent group-hover:w-full transition-all duration-300" />
               </span>
-            </button>
+            </a>
           ))}
         </div>
       </div>

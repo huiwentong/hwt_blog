@@ -40,7 +40,7 @@ def record_visit(db: Session, request: Request, response: Response, *, focus_id:
     db.commit()
 
     response.set_cookie(
-        VISITOR_COOKIE, token, max_age=365 * 24 * 60 * 60, path="/api",
+        VISITOR_COOKIE, token, max_age=365 * 24 * 60 * 60, path="/",
         httponly=True, samesite="lax",
         secure=request.url.scheme == "https" or request.headers.get("x-forwarded-proto") == "https",
     )

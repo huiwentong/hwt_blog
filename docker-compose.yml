@@ -9,8 +9,10 @@
       - "8000:8000"
     environment:
       - DB_DIR=/app/data
+      - HWT_INDEX_HTML=/web-shell/index.html
     volumes:
       - hwt-db-data:/app/data
+      - hwt-web-shell:/web-shell:ro
     healthcheck:
       test: ["CMD", "curl", "-f", "http://localhost:8000/api/health"]
       interval: 10s
@@ -29,6 +31,7 @@
       - "8080:80"
       - "8443:443"
     volumes:
+      - hwt-web-shell:/web-shell
       - /mnt/m:/media/music:ro
       - /mnt/f:/media/movies:ro
       - /mnt/p:/media/pictures:ro
@@ -37,5 +40,6 @@
         condition: service_healthy
 
 volumes:
+  hwt-web-shell:
   hwt-db-data:
     name: hwt-db-data
