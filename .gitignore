@@ -9,3 +9,5 @@ __pycache__/
 .DS_Store
 Thumbs.db
 manager/app/cos/config.json
+bilibili/
+zhihu/
