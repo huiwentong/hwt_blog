@@ -114,6 +114,24 @@ class PublicPageTests(IsolatedAsyncioTestCase):
         self.assertEqual(data["views"], 1)
         self.assertEqual(data["updated_at"], "2024-05-12T00:00:00")
 
+    async def test_imported_headings_keep_a_single_page_title(self):
+        with Session(self.engine) as db:
+            article = db.get(Article, 1)
+            article.content = (
+                '# 中文 <测试> "翻页"\n\n# 一、**结局**\n\n## 分析\n\n'
+                '<H1 title="提示" onclick="bad()">二、彩蛋</H1>\n\n'
+                '```html\n<h1>示例</h1>\n```'
+            )
+            db.commit()
+        body = (await self.http.get("/articles/1")).text.partition('id="initial-page"')[0]
+        self.assertEqual(body.count("<h1"), 1)
+        self.assertIn('<div data-body-heading="1">中文 &lt;测试&gt; "翻页"</div>', body)
+        self.assertIn('<h2 data-body-heading="1">一、<strong>结局</strong></h2>', body)
+        self.assertIn("<h2>分析</h2>", body)
+        self.assertIn('<h2 title="提示" data-body-heading="1">二、彩蛋</h2>', body)
+        self.assertNotIn("bad()", body)
+        self.assertIn("&lt;h1&gt;示例&lt;/h1&gt;", body)
+
     async def test_real_links_and_pagination(self):
         home = (await self.http.get("/")).text
         self.assertIn('href="/articles/51"', home)

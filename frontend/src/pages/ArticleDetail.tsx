@@ -170,6 +170,11 @@ export default function ArticleDetail({ id, initial }: ArticleDetailProps) {
               components={{
                 img: ({ node: _node, ...props }) => <img loading="lazy" decoding="async" {...props} />,
                 video: ({ node: _node, ...props }) => <video preload="none" {...props} />,
+                h1: ({ node: _node, children, ...props }) => {
+                  const repeatedTitle = typeof children === "string" && children.trim() === article.title.trim();
+                  const Tag = repeatedTitle ? "div" : "h2";
+                  return <Tag {...props} data-body-heading="1">{children}</Tag>;
+                },
                 h2: ({ children, ...props }) => {
                   const id = String(children)
                     .toLowerCase()

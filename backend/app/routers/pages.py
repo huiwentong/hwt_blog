@@ -4,7 +4,7 @@ import os
 import re
 from datetime import datetime, timedelta, timezone
 from functools import partial
-from html import escape
+from html import escape, unescape
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -123,6 +123,21 @@ def article_list(request: Request, db: Session = Depends(get_db)):
                     body, data={"articles": [article_data(a) for a in rows], "total": total})
 
 
+def article_body(content: str, title: str) -> str:
+    # Sanitize first so raw HTML and Markdown produce the same normalized tags.
+    html = nh3.clean(markdown(content), tags=nh3.ALLOWED_TAGS | {"video", "source"},
+                     attributes={**nh3.ALLOWED_ATTRIBUTES, "video": {"src", "controls", "poster"},
+                                 "source": {"src", "type"}})
+
+    def section(match):
+        attrs, inner = match.groups("")
+        # Keep the imported title visible, but reserve the page's h1 for the header.
+        tag = "div" if unescape(inner).strip() == title.strip() else "h2"
+        return f'<{tag}{attrs} data-body-heading="1">{inner}</{tag}>'
+
+    return re.sub(r"<h1( [^>]*)?>(.*?)</h1>", section, html, flags=re.S)
+
+
 @page("/articles/{article_id:int}")
 def article_detail(article_id: int, request: Request, db: Session = Depends(get_db)):
     row = db.get(Article, article_id) if 0 < article_id < 2**63 else None
@@ -130,10 +145,7 @@ def article_detail(article_id: int, request: Request, db: Session = Depends(get_
         raise HTTPException(404, "Article not found")
     if request.url.path != f"/articles/{article_id}":
         return RedirectResponse(f"/articles/{article_id}", status_code=301)
-    # Sanitize after Markdown conversion, including raw HTML in imported posts.
-    content = nh3.clean(markdown(row.content), tags=nh3.ALLOWED_TAGS | {"video", "source"},
-                        attributes={**nh3.ALLOWED_ATTRIBUTES, "video": {"src", "controls", "poster"},
-                                    "source": {"src", "type"}})
+    content = article_body(row.content, row.title)
     adjacent = get_adjacent_articles(article_id, db)
     links = " ".join(link(f'/articles/{a["id"]}', a["title"]) for a in adjacent.values() if a)
     body = (f'<article><h1>{escape(row.title)}</h1><p>{escape(row.author or "")} · {row.created_at.date()}</p>'
