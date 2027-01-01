@@ -6,10 +6,9 @@ from PySide6.QtWidgets import (
     QSplitter, QMessageBox, QMenu,
 )
 from PySide6.QtCore import Qt
-from app.widgets.h5_import import choose_h5
+from app.widgets.h5_import import choose_tool_h5
 from app.validation import validate_tool
 from app.db_manager import DbManager
-import re
 
 TOOL_CATEGORIES = [
     "自动识别", "视觉设计", "外包协作", "视频剪辑", "发布与渲染", "钉钉集成",
@@ -42,9 +41,10 @@ class ToolTab(QWidget):
         self.url_input.setPlaceholderText("工具链接 URL（必填）")
 
         h5_row = QHBoxLayout()
-        self.h5_browse_btn = QPushButton("(H5) 选择静态h5文件...")
+        self.h5_browse_btn = QPushButton("选择 H5 入口文件并扫描依赖…")
         self.h5_browse_btn.clicked.connect(self._browse_h5)
         self.h5_status_label = QLabel("")
+        self.h5_status_label.setWordWrap(True)
         h5_row.addWidget(self.h5_browse_btn)
         h5_row.addWidget(self.h5_status_label, 1)
         form_layout.addLayout(h5_row)
@@ -111,43 +111,14 @@ class ToolTab(QWidget):
         splitter.setSizes([300, 250])
         main_layout.addWidget(splitter)
 
-    def _slugify(self, name: str) -> str:
-        s = name.lower()
-        s = re.sub(r"[^\w\s-]", "", s)
-        s = re.sub(r"[\s_]+", "-", s)
-        s = s.strip("-")
-        return s if s else "h5-page"
-
-    def _save_h5_page(self, slug: str, html_content: str) -> str:
-        """Insert the H5 page, appending a numeric suffix if the slug exists."""
-        try:
-            self.db.add_h5_page(slug, html_content)
-            return slug
-        except ValueError:
-            idx = 2
-            while True:
-                new_slug = f"{slug}-{idx}"
-                try:
-                    self.db.add_h5_page(new_slug, html_content)
-                    return new_slug
-                except ValueError:
-                    idx += 1
-
     def _browse_h5(self):
-        result = choose_h5(self, self.h5_status_label)
+        result = choose_tool_h5(self, self.h5_status_label, self.db)
         if not result:
             return
-        base_name, page_title, html_content = result
-        slug = self._slugify(base_name)
-        try:
-            saved_slug = self._save_h5_page(slug, html_content)
-        except Exception as e:
-            QMessageBox.critical(self, "保存失败", f"H5页面保存失败: {e}")
-            return
-
+        base_name, page_title, url = result
         self.name_input.setText(page_title)
         self.desc_input.setPlainText(f"静态H5页面: {base_name}")
-        self.url_input.setText(f"https://hwthuiwentong.com/api/tools/h5/{saved_slug}")
+        self.url_input.setText(url)
 
     def _show_context_menu(self, pos):
         item = self.table.itemAt(pos)

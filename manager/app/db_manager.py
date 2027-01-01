@@ -16,6 +16,10 @@ class ApiError(Exception):
     """Raised when the backend returns an error or is unreachable."""
 
 
+class ApiConflict(ValueError):
+    """The requested resource already exists (HTTP 409)."""
+
+
 class DbManager:
     """Thin HTTP client matching the old SQLite DbManager method surface."""
 
@@ -53,7 +57,7 @@ class DbManager:
         except urllib.error.HTTPError as e:
             detail = self._extract_detail(e)
             if e.code == 409:
-                raise ValueError(detail or "Resource already exists (409)") from e
+                raise ApiConflict(detail or "Resource already exists (409)") from e
             raise ApiError(f"Request failed ({e.code}): {detail or e.reason}") from e
         except urllib.error.URLError as e:
             raise ApiError(f"Cannot reach server {self.base_url}: {e.reason}") from e

@@ -179,6 +179,8 @@ class CosClient:
         local_path: str | os.PathLike,
         cos_key: str,
         progress_callback=None,
+        *,
+        content_type: str | None = None,
     ) -> CosResult:
         """Upload a local file to COS.
 
@@ -186,6 +188,7 @@ class CosClient:
             local_path: 本地文件路径
             cos_key: COS 上的对象键 (如 images/photo.jpg)
             progress_callback: 可选进度回调(consumed_bytes, total_bytes)
+            content_type: 可选的浏览器 MIME 类型
 
         Returns:
             CosResult with ETag on success
@@ -201,6 +204,7 @@ class CosClient:
                 Key=cos_key,
                 EnableMD5=False,
                 progress_callback=progress_callback,
+                **({"ContentType": content_type} if content_type else {}),
             )
             return CosResult(
                 success=True,
