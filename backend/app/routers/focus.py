@@ -66,8 +66,12 @@ def view_focus(page_id: int, db: Session = Depends(get_db)):
     if not page:
         raise HTTPException(404, "Focus page not found")
     title = f"{page.report_date.isoformat()} · {escape(page.title or '社会关注')}"
-    # Set the browser tab label without changing the archived source or the page body.
-    html = page.content
+    # Retarget the header of legacy reports without rewriting archived content.
+    html = re.sub(
+        r'<a class="brand" href="#top">(?=HWT<span>(?:DAILY|WEEKLY)</span></a>)',
+        '<a class="brand" href="https://hwthuiwentong.com/#focus" aria-label="返回博客社会关注">',
+        page.content, count=1,
+    )
     head = re.search(r"<head\b[^>]*>(.*?)</head\s*>", html, re.I | re.S)
     if head:
         label = f"<title>{title}</title>"
