@@ -61,22 +61,31 @@ class Reference:
     suffix: str = ""
     embed: bool = False
     script_src: bool = False
+    attribute: tuple[int, int] | None = None
 
 
 @dataclass
 class Source:
     text: str
     refs: list[Reference] = field(default_factory=list)
+    missing: set[str] = field(default_factory=set)
 
     def render(self, resolve):
         # Splice only URL spans. Preserve script text, whitespace, quoting and HTML entities.
         parts = []
         start = 0
         for ref in self.refs:
-            parts.append(self.text[start:ref.start])
             url = resolve(ref) if ref.target is not None else ""
-            parts.append(f' src="{url}">' if ref.script_src else url)
-            start = ref.end
+            left, right = ref.start, ref.end
+            if url is None:
+                # Excluded files must not leak a local URL or the original inline payload.
+                if ref.attribute:
+                    left, right = ref.attribute
+                replacement = ">" if ref.script_src else ""
+            else:
+                replacement = f' src="{url}">' if ref.script_src else url
+            parts.extend((self.text[start:left], replacement))
+            start = right
         parts.append(self.text[start:])
         return "".join(parts)
 
@@ -92,7 +101,6 @@ class H5Bundle:
         self.directories = {}
         self.inline = {}
         self.sources = {}
-        self.missing = set()
         # A script's fetch() resolves against the document, imports against the script.
         self._documents = {self.entry: self.root}
         pending = [self.entry]
@@ -128,6 +136,14 @@ class H5Bundle:
         return unescape(match[1].strip()) if match and match[1].strip() else self.entry.stem
 
     @property
+    def missing(self):
+        return {message for source in self.sources.values() for message in source.missing}
+
+    @property
+    def resource_count(self):
+        return len(self.assets) + len(self.inline)
+
+    @property
     def summary(self):
         size = sum(p.stat().st_size for p in self.pages + self.assets)
         return (f"{len(self.pages)} 个页面，{len(self.assets)} 个本地资源，"
@@ -149,7 +165,7 @@ class _Scanner(HTMLParser):
         line, col = self.getpos()
         return self.lines[line - 1] + col
 
-    def reference(self, start, raw, *, script=False, required=True, module=False):
+    def reference(self, start, raw, *, script=False, required=True, module=False, attribute=None):
         value = raw.strip() if script else unescape(raw.strip())
         end = start + len(raw)
         if value.lower().startswith("data:"):
@@ -165,7 +181,7 @@ class _Scanner(HTMLParser):
                 return
             key = hashlib.sha256(data).hexdigest() + ext
             self.bundle.inline[key] = data
-            self.source.refs.append(Reference(start, end, key))
+            self.source.refs.append(Reference(start, end, key, attribute=attribute))
             return
         if self.remote_base or not value or "${" in value:
             return
@@ -208,10 +224,10 @@ class _Scanner(HTMLParser):
             if path.is_file():
                 # Browser fetch and font loading are subject to cross-origin restrictions.
                 embed = (script and ext == ".json" and self.path.suffix.lower() != ".json") or ext in FONTS
-                self.source.refs.append(Reference(start, end, path, suffix, embed))
+                self.source.refs.append(Reference(start, end, path, suffix, embed, attribute=attribute))
                 return
         if required and not local.endswith("/"):
-            self.bundle.missing.add(f"{self.path.relative_to(self.bundle.root)} → {value}")
+            self.source.missing.add(f"{self.path.relative_to(self.bundle.root)} → {value}")
 
     def css(self, offset, text):
         for match in CSS_URL.finditer(text):
@@ -230,7 +246,7 @@ class _Scanner(HTMLParser):
             if not path.is_relative_to(self.bundle.root) or path == self.bundle.root:
                 continue
             if not path.is_dir() or any(part.startswith(".") for part in path.relative_to(self.bundle.root).parts):
-                self.bundle.missing.add(f"{self.path.relative_to(self.bundle.root)} → {folder}")
+                self.source.missing.add(f"{self.path.relative_to(self.bundle.root)} → {folder}")
                 continue
             if path not in self.bundle.directories:
                 media = [
@@ -279,7 +295,7 @@ class _Scanner(HTMLParser):
                 for item in re.finditer(r"(?:^|,)\s*(data:[^\s]+|[^\s,]+)", value):
                     self.reference(start + item.start(1), item[1])
             elif key in URL_ATTRS or (tag == "object" and key == "data"):
-                self.reference(start, value)
+                self.reference(start, value, attribute=(offset + match.start(), offset + match.end()))
 
     def handle_data(self, data):
         if self.cdata_elem == "style":

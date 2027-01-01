@@ -58,7 +58,8 @@ class H5Publisher:
         self.embedded = {}
         self.uploaded = 0
         self.reused = 0
-        self.total = len(bundle.pages) + len(bundle.assets) + len(bundle.inline)
+        self.resources = set(bundle.assets) | bundle.inline.keys() | bundle.directories.keys()
+        self.total = len(bundle.pages) + bundle.resource_count
 
     def _data_url(self, target):
         if target in self.embedded and self.embedded[target] is None:
@@ -78,6 +79,8 @@ class H5Publisher:
     def _resolve(self, ref):
         if ref.target in self.slugs:
             url = self.api + quote(self.slugs[ref.target])
+        elif ref.target not in self.resources:
+            return None
         elif ref.embed or self.cos is None:
             url = self._data_url(ref.target)
             # A query is part of a data URL's payload and breaks base64 decoding.

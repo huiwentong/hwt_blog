@@ -10,12 +10,15 @@ from urllib.parse import quote, unquote, urlsplit
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
+from PySide6.QtCore import Qt
 from PySide6.QtWidgets import QApplication
 
 from app.cos.cos_client import CosResult
 from app.db_manager import ApiConflict
 from app.h5_bundle import H5Bundle
 from app.h5_publish import H5Publisher
+from app.h5_selection import H5Selection
+from app.widgets.h5_tree import H5TreeDialog
 from app.widgets.tool_tab import ToolTab
 
 
@@ -209,6 +212,121 @@ class BundleTests(unittest.TestCase):
         publisher.publish()
         self.assertEqual((publisher.uploaded, publisher.reused), (0, 1))
 
+    def test_selection_preserves_shared_files_and_prunes_cycles(self):
+        shared = self.write("shared.png", b"shared")
+        a = self.write("a.html", '<img src="shared.png"><iframe src="child.html"></iframe>')
+        b = self.write("b.html", '<img src="shared.png"><a href="entry.html">home</a>')
+        child = self.write("child.html", '<a href="a.html">cycle</a><img src="private.png">')
+        self.write("private.png", b"private")
+        entry = self.write("entry.html", '<a href="a.html">A</a><a href="b.html">B</a>')
+        selection = H5Selection(H5Bundle(entry))
+        selection.check(a, False)
+        self.assertEqual(set(selection.selected.pages), {entry, b})
+        self.assertEqual(selection.selected.assets, [shared])
+        selection.check(shared, False)
+        self.assertEqual(selection.selected.resource_count, 0)
+        selection.check(shared, True)
+        self.assertNotIn(a, selection.active)
+        selection.entry_only()
+        self.assertEqual(selection.selected.pages, [entry])
+        selection.check(child, True)
+        self.assertEqual(set(selection.selected.pages), {entry, a, child})
+        self.assertEqual(selection.selected.resource_count, 2)
+        selection.select_all()
+        self.assertEqual(len(selection.selected.pages), 4)
+
+    def test_exclusions_apply_to_inline_dynamic_and_nested_assets(self):
+        self.write("media/1.jpg", b"one")
+        two = self.write("media/2.jpg", b"two")
+        self.write("layout.css", "a{background:url(private.png)}")
+        private = self.write("private.png", b"private")
+        self.write("data.json", '{"target":"other.html","picture":"private.png"}')
+        other = self.write("other.html", "private page")
+        entry = self.write("entry.html", '<link href="layout.css"><img src="data:image/png;base64,eA==">'
+                           '<script>fetch("data.json"); img.src="media/"+i+".jpg"</script>'
+                           '<script>const secret="' + "z" * 300000 + '"</script>')
+        selection = H5Selection(H5Bundle(entry))
+        self.assertEqual(len(selection.bundle.inline), 2)
+        for item in [other, private, two, *selection.bundle.inline]:
+            selection.check(item, False)
+        self.assertEqual(selection.selected.resource_count, 3)
+        self.publisher = H5Publisher(selection.selected, self.db, self.cos)
+        self.publisher.publish()
+        self.assertEqual(len(self.pages), 1)
+        self.assertEqual(len(self.cos.objects), 3)
+        self.assertTrue(any(key.endswith("/media/1.jpg") for key in self.cos.objects))
+        self.assertNotIn("eA==", self.page("entry.html"))
+        self.assertIn("<script></script>", self.page("entry.html"))
+        self.assertNotIn("secret", self.page("entry.html"))
+        for data, _ in self.cos.objects.values():
+            self.assertNotIn(b"private", data)
+            self.assertNotIn(b"other.html", data)
+        selection.check(self.root / "media", False)
+        self.assertFalse(selection.selected.directories)
+        selection.check(self.root / "media", True)
+        self.assertEqual(len(selection.selected.directories[self.root / "media"]), 2)
+
+    def test_missing_dependency_only_blocks_selected_branch(self):
+        app = QApplication.instance() or QApplication([])
+        bad = self.write("bad.html", '<img src="missing.png">')
+        entry = self.write("entry.html", '<a href="bad.html">Bad</a>')
+        dialog = H5TreeDialog(None, H5Selection(H5Bundle(entry)))
+        self.addCleanup(dialog.deleteLater)
+        self.assertFalse(dialog.confirm.isEnabled())
+        dialog.search.setText("missing.png")
+        self.assertFalse(dialog.items[bad].isHidden())
+        self.assertTrue(dialog.items[bad].isExpanded())
+        dialog.search.clear()
+        dialog.items[bad].setCheckState(0, Qt.Unchecked)
+        self.assertTrue(dialog.confirm.isEnabled())
+        self.assertFalse(dialog.selection.selected.missing)
+        H5Publisher(dialog.selection.selected, self.db, None).publish()
+        self.assertNotIn("bad.html", self.pages["entry"])
+        dialog._all()
+        self.assertFalse(dialog.confirm.isEnabled())
+        app.processEvents()
+
+    @patch("app.widgets.h5_import.get_cos_client")
+    @patch("app.widgets.h5_import.QFileDialog.getOpenFileName")
+    def test_real_tree_counts_match_confirmed_upload(self, choose, client):
+        app = QApplication.instance() or QApplication([])
+        self.db.get_recent_tools.return_value = []
+        tab = ToolTab(self.db)
+        self.addCleanup(tab.deleteLater)
+        shared = self.write("shared.png", b"shared")
+        self.write("extra.mp4", b"video")
+        child = self.write("child.html", '<img src="shared.png"><video src="extra.mp4">')
+        entry = self.write("entry.html", '<a href="child.html">Child</a><img src="shared.png">')
+        choose.return_value = str(entry), ""
+        client.return_value = self.cos
+
+        def review(dialog):
+            self.assertIn("H5  2 / 2", dialog.counts.text())
+            self.assertIn("资源  2 / 2", dialog.counts.text())
+            dialog.items[child].setCheckState(0, Qt.Unchecked)
+            self.assertIn("H5  1 / 2", dialog.counts.text())
+            self.assertIn("资源  1 / 2", dialog.counts.text())
+            dialog.items[shared].setCheckState(0, Qt.Unchecked)
+            self.assertIn("资源  0 / 2", dialog.counts.text())
+            copies = [item for item, node in dialog.rows if node == shared]
+            self.assertEqual([row.checkState(0) for row in copies], [Qt.Unchecked] * 2)
+            dialog.items[shared].setCheckState(0, Qt.Checked)
+            client.assert_not_called()
+            self.db.add_h5_page.assert_not_called()
+            self.assertFalse(self.cos.objects)
+            dialog.confirm.click()
+            return dialog.result()
+
+        with patch.object(H5TreeDialog, "exec", review), patch(
+            "app.widgets.h5_import.QMessageBox.critical", side_effect=AssertionError
+        ):
+            tab._browse_h5()
+        self.assertEqual(len(self.cos.objects), 1)
+        self.assertEqual(len(self.pages), 1)
+        self.assertNotIn("child.html", self.pages["entry"])
+        self.assertIn("shared.png", self.pages["entry"])
+        app.processEvents()
+
     @patch("app.widgets.h5_import.get_cos_client")
     @patch("app.widgets.h5_import._confirm_upload")
     @patch("app.widgets.h5_import.QFileDialog.getOpenFileName")
@@ -224,6 +342,7 @@ class BundleTests(unittest.TestCase):
         client.return_value = self.cos
         confirm.return_value = False
         tab._browse_h5()
+        client.assert_not_called()
         self.assertFalse(self.cos.objects)
         self.assertFalse(self.pages)
         confirm.return_value = True

@@ -12,6 +12,8 @@ from app.convert_h5 import convert_h5, upload_and_replace_media
 from app.cos.media_upload import get_cos_client, upload_media_file
 from app.h5_bundle import H5Bundle
 from app.h5_publish import H5Publisher
+from app.h5_selection import H5Selection
+from app.widgets.h5_tree import H5TreeDialog
 
 
 class _Worker(QThread):
@@ -78,28 +80,12 @@ class _Progress(QDialog):
         return self.worker.result
 
 
-def _confirm_upload(parent, bundle, cos):
-    message = QMessageBox(parent)
-    message.setWindowTitle("确认 H5 发布范围")
-    message.setTextFormat(Qt.PlainText)
-    message.setText(f"入口：{bundle.entry.name}\n{bundle.summary}")
-    destination = ""
-    if cos:
-        destination = "\n资源会上传到腾讯云 COS。取消或失败时，已上传的资源仍会保留。"
-    elif bundle.assets or bundle.inline:
-        destination = "\nCOS 未配置，资源将以 Base64 内嵌。较大的页面可能超过服务器限制。"
-    if bundle.directories:
-        destination += "\n动态引用的文件夹会包含该层全部媒体文件。"
-    message.setInformativeText(
-        "所有关联页面将在网站公开，可能包括往期内容和附件。"
-        "请在详细信息中核对文件清单。" + destination + "\n\n确认上传并保存这些页面？"
-    )
-    message.setDetailedText("\n".join(
-        str(p.relative_to(bundle.root)) for p in [*bundle.pages, *sorted(bundle.assets)]
-    ))
-    message.setStandardButtons(QMessageBox.Yes | QMessageBox.No)
-    message.setDefaultButton(QMessageBox.No)
-    return message.exec() == QMessageBox.Yes
+def _confirm_upload(parent, selection):
+    dialog = H5TreeDialog(parent, selection)
+    try:
+        return dialog.exec() == QDialog.Accepted
+    finally:
+        dialog.deleteLater()
 
 
 def choose_tool_h5(parent, status, db):
@@ -107,23 +93,25 @@ def choose_tool_h5(parent, status, db):
     if not path:
         return
     try:
-        bundle = _Progress(parent, "正在扫描关联页面和资源…", lambda _: H5Bundle(path)).run()
-        if bundle.missing:
-            status.setText("未上传，请检查本地依赖")
-            QMessageBox.warning(parent, "H5 依赖不完整",
-                                "请将以下文件放在入口文件所在目录或其子目录中，修正引用后重试。\n\n"
-                                + "\n".join(sorted(bundle.missing)[:20]))
+        scanned = _Progress(parent, "正在扫描关联页面和资源…", lambda _: H5Bundle(path)).run()
+        selection = H5Selection(scanned)
+        if not _confirm_upload(parent, selection):
+            status.setText("已取消，未上传")
             return
+        bundle = selection.selected
         cos = None
-        if bundle.assets or bundle.inline:
+        if bundle.resource_count:
             try:
                 cos = get_cos_client()
             except Exception:
                 if bundle.directories:
                     raise RuntimeError("H5 包含动态媒体目录，请先配置 manager/app/cos/config.json。")
-        if not _confirm_upload(parent, bundle, cos):
-            status.setText("已取消，未上传")
-            return
+                if QMessageBox.question(
+                    parent, "COS 未配置", "是否改用 Base64 内嵌所选资源？较大的页面可能超过服务器限制。",
+                    QMessageBox.Yes | QMessageBox.No, QMessageBox.No,
+                ) != QMessageBox.Yes:
+                    status.setText("已取消，未上传")
+                    return
 
         def publish(report):
             publisher = H5Publisher(bundle, db, cos, report)
