@@ -12,6 +12,7 @@ export type InitialPage = {
   articles?: ArticleMeta[];
   total?: number;
   reports?: FocusItem[];
+  week?: { start: string; end: string };
 };
 
 type Route = { page: Page; id?: number; number?: number };

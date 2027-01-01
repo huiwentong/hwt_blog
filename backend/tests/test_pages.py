@@ -165,6 +165,58 @@ class PublicPageTests(IsolatedAsyncioTestCase):
         self.assertEqual((info["total_visitors"], info["total_visits"]), (1, 2))
         self.assertEqual((await self.http.get("/api/focus")).json()[0]["views"], 1)
 
+    async def test_built_focus_return_and_archive_without_javascript(self):
+        index = Path(__file__).resolve().parents[2] / "frontend/dist/index.html"
+        if not index.exists():
+            self.skipTest("Build frontend first to exercise the production React template")
+        with patch("app.routers.pages.INDEX", index), patch("app.routers.pages.datetime") as clock:
+            clock.now.return_value = datetime(2027, 1, 1)
+            old = (await self.http.get("/focus")).text
+            self.assertIn("所选日期范围内没有记录", old)
+            self.assertNotIn('href="/focus/7"', old)
+            self.assertIn('href="/focus/archive"', old)
+            with Session(self.engine) as db:
+                db.add_all([
+                    FocusPage(id=8, report_date=date(2026, 12, 25), title="上周", content="a"),
+                    FocusPage(id=9, report_date=date(2026, 12, 26), title="", content="b"),
+                    FocusPage(id=10, report_date=date(2027, 1, 1), title="周报", content="c"),
+                    FocusPage(id=11, report_date=date(2027, 1, 1), title="<日报> & {{rows}}", views=12345, content="d"),
+                ])
+                db.commit()
+            for path, ids in [("/focus", ["11", "10", "9"]), ("/focus/archive", ["11", "10", "9", "8", "7"])]:
+                html = (await self.http.get(path)).text
+                self.assertIn(f'rel="canonical" href="{SITE_URL}{path}"', html)
+                self.assertNotIn('id="home-template"', html)
+                self.assertNotIn('class="reader"', html)
+                initial = json.loads(re.search(r'id="initial-page">(.*?)</script>', html, re.S)[1])
+                self.assertEqual(initial["week"], {"start": "2026-12-26", "end": "2027-01-01"})
+                body = html.partition('<div id="root" data-focus>')[2].partition('id="initial-page"')[0]
+                self.assertEqual(body.count("<h1"), 1)
+                self.assertIn('aria-label="主导航"', body)
+                self.assertIn("<img ", body)
+                self.assertNotIn("/src/assets/", body)
+                self.assertIn("&lt;日报&gt; &amp; {{rows}}", body)
+                self.assertIn("12,345", body)
+                self.assertEqual(body.count("最新"), 1)
+                self.assertEqual(body.count('<option value="2027-01"'), 1)
+                self.assertEqual(re.findall(r'href="/focus/(\d+)"', body), ids)
+                if path == "/focus":
+                    self.assertIn(">3 / 5 篇<", body)
+                    self.assertIn('value="2026-12-26"', body)
+                    self.assertIn('value="2027-01-01"', body)
+                else:
+                    self.assertIn(">5 篇<", body)
+                    self.assertIn("旧日报 &amp; 观察", body)
+            self.assertEqual((await self.http.get("/api/focus")).json()[0]["views"], 12345)
+            self.assertEqual((await self.http.get("/api/site-info")).json()["total_visits"], 0)
+            with Session(self.engine) as db:
+                db.query(FocusPage).delete()
+                db.commit()
+            for path in ("/focus", "/focus/archive"):
+                empty = (await self.http.get(path)).text
+                self.assertIn("暂时没有发布社会关注页面", empty)
+                self.assertNotIn("<select", empty)
+
     async def test_current_sitemap_and_missing_pages(self):
         robots = await self.http.get("/robots.txt")
         self.assertIn("text/plain", robots.headers["content-type"])

@@ -56,18 +56,51 @@ def render_home(templates: dict, articles: list[dict]) -> str:
     return templates["page"].replace("{{articles}}", "".join(map(card, articles)))
 
 
+def render_focus(templates: dict, reports: list[dict], week: dict, archive: bool) -> str:
+    """Render the same initial range, filter options and rows as the React archive."""
+    visible = reports if archive else [
+        item for item in reports if week["start"] <= item["report_date"] <= week["end"]
+    ]
+    months = dict.fromkeys(item["report_date"][:7] for item in reports)
+
+    def fill(template, **values):
+        # Substitute once, so a title containing e.g. "{{rows}}" stays literal.
+        return re.sub(r"\{\{(\w+)\}\}", lambda match: values[match[1]], templates[template])
+
+    def row(item):
+        kind = "latest" if item["id"] == reports[0]["id"] else "regular"
+        if not item["title"]:
+            kind += "Untitled"
+        return fill(kind, id=str(item["id"]), date=item["report_date"],
+                    title=escape(item["title"] or ""), views=f'{item["views"]:,}')
+
+    page = "archive" if archive else "week"
+    if not visible:
+        page = "noMatches" if reports else "empty"
+    count = str(len(reports)) if archive else f"{len(visible)} / {len(reports)}"
+    return fill(page, count=count + " 篇", **week,
+                months="".join(fill("month", year=m[:4], month=m[5:]) for m in months),
+                rows="".join(map(row, visible)))
+
+
 def document(path: str, title: str, description: str, body: str, *, data=None, article=None):
     # Read the live Vite shell on every request so a frontend-only rebuild can
     # change hashed asset names without restarting the API.
     template = INDEX.read_text(encoding="utf-8")
     before, marker, rest = template.partition('<script type="application/json" id="home-template">')
+    templates = {}
     if marker:
-        templates, _, after = rest.partition("</script>")
+        payload, _, after = rest.partition("</script>")
         template = before + after
+        if path in ("/", "/focus", "/focus/archive"):
+            templates = json.loads(payload)
     head = metadata(path, title, description, article)
-    if path == "/" and marker:
-        main = render_home(json.loads(templates), data["articles"])
+    if path == "/" and templates:
+        main = render_home(templates, data["articles"])
         root = f'<div id="root" data-home>{main}</div>'
+    elif path in ("/focus", "/focus/archive") and "focus" in templates:
+        main = render_focus(templates["focus"], data["reports"], data["week"], path == "/focus/archive")
+        root = f'<div id="root" data-focus>{main}</div>'
     else:
         nav = " ".join(link(url, label) for url, label in NAV.items())
         root = f'<div id="root"><div class="reader"><nav>{nav}</nav><main>{body}</main></div></div>'
@@ -167,6 +200,7 @@ def focus_archive(request: Request, db: Session = Depends(get_db)):
     all_dates = request.url.path == "/focus/archive"
     rows = list_focus(db)
     today = datetime.now(timezone(timedelta(hours=8))).date()
+    week = {"start": (today - timedelta(days=6)).isoformat(), "end": today.isoformat()}
     name = "社会关注" + (" · 日期归档" if all_dates else "")
     body = f'<h1>{name}</h1><p>按日记录，回看社会热点</p>'
     if not all_dates:
@@ -177,7 +211,7 @@ def focus_archive(request: Request, db: Session = Depends(get_db)):
             body += f'<p>{link(f"/focus/{row.id}", label)}</p>'
     items = [{"id": p.id, "title": p.title, "report_date": str(p.report_date), "views": p.views} for p in rows]
     return document(request.url.path, f"{name} · HWT BLOG", "按日记录，回看社会热点。", body,
-                    data={"reports": items})
+                    data={"reports": items, "week": week})
 
 
 page("/focus/{page_id:int}")(view_focus)

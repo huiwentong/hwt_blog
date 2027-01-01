@@ -20,14 +20,15 @@ export default defineConfig({
         try {
           const response = await fetch(api + path)
           let html = await response.text()
-          if (response.ok && path === '/' && !html.includes('id="root" data-home')) {
+          const prerender = path === '/' || path === '/focus' || path === '/focus/archive'
+          if (response.ok && prerender && html.includes('<div id="root">')) {
             const { default: App } = await server.ssrLoadModule('/src/App.tsx')
             const data = html.match(/<script type="application\/json" id="initial-page">(.*?)<\/script>/s)
             if (data) {
               const initial = JSON.parse(data[1])
               const root = renderToString(createElement(App, { path, initial }))
               html = html.slice(0, html.indexOf('<div id="root">')) +
-                `<div id="root" data-home>${root}</div>` + html.slice(data.index)
+                `<div id="root" data-${path === '/' ? 'home' : 'focus'}>${root}</div>` + html.slice(data.index)
             }
           }
           res.statusCode = response.status
@@ -40,6 +41,7 @@ export default defineConfig({
     },
   }],
   build: {
+    manifest: true,
     assetsInlineLimit: path => media.test(path) ? false : undefined,
   },
   experimental: {

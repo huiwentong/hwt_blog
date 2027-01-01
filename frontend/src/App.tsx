@@ -107,7 +107,8 @@ function App(props: { path: string; initial?: InitialPage }) {
       case "tool":
         return <Tool />;
       case "focus":
-        return <Focus key={path} archive={path === "/focus/archive"} initial={initial?.reports} />;
+        return <Focus key={path} archive={path === "/focus/archive"}
+          initial={initial?.reports} initialWeek={initial?.week} />;
       case "my":
         return <My />;
       case "about":

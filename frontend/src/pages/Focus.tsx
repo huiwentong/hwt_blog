@@ -17,7 +17,43 @@ function recentWeek() {
   return { start: localDay(first), end: localDay(today) };
 }
 
-export default function Focus({ archive, initial }: { archive: boolean; initial?: FocusItem[] }) {
+export function MonthOption({ value }: { value: string }) {
+  return <option value={value}>{value.replace("-", " 年 ")} 月</option>;
+}
+
+export function FocusRow({ page, latest, refreshAfterOpen }: {
+  page: FocusItem;
+  latest: boolean;
+  refreshAfterOpen: () => void;
+}) {
+  return (
+    <li className="relative pb-4 pl-5 md:pl-8">
+      <a href={`/focus/${page.id}`} target="_blank" rel="noopener noreferrer"
+        onClick={refreshAfterOpen} onAuxClick={event => { if (event.button === 1) refreshAfterOpen(); }}
+        className="group flex flex-wrap items-center justify-end gap-3 rounded-xl border border-dark-600 bg-dark-900 p-5 transition-colors hover:border-accent/70 focus-visible:outline-accent md:flex-nowrap md:gap-6 md:px-7">
+        <span aria-hidden="true" className="absolute -left-1.5 size-3 rounded-full border-2 border-dark-950 bg-accent ring-1 ring-accent/40" />
+        <div className="w-full min-w-0 items-center gap-5 md:flex md:flex-1">
+          <h3 className="flex shrink-0 items-center gap-3">
+            <time dateTime={page.report_date} className="font-mono text-xl font-bold text-white group-hover:text-accent md:text-2xl">{page.report_date}</time>
+            {latest && <span className="rounded bg-accent/10 px-2 py-1 text-xs text-accent">最新</span>}
+          </h3>
+          {page.title && <p className="mt-2 text-sm text-gray-300 md:mt-0 md:text-base">{page.title}</p>}
+        </div>
+        <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-gray-400">
+          <ViewIcon />
+          浏览 <span className="font-mono tabular-nums text-gray-200">{page.views?.toLocaleString("zh-CN") ?? "—"}</span> 次
+        </span>
+        <span aria-hidden="true" className="text-xl text-accent motion-safe:transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
+      </a>
+    </li>
+  );
+}
+
+export default function Focus({ archive, initial, initialWeek }: {
+  archive: boolean;
+  initial?: FocusItem[];
+  initialWeek?: ReturnType<typeof recentWeek>;
+}) {
   const [pages, setPages] = useState<FocusItem[] | undefined>(initial);
   const [preset, setPreset] = useState(archive ? "" : "week");
   const [custom, setCustom] = useState({ start: "", end: "" });
@@ -65,7 +101,10 @@ export default function Focus({ archive, initial }: { archive: boolean; initial?
 
   const months = [...new Set(pages?.map(page => page.report_date.slice(0, 7)))];
   const month = preset === "week" || preset === "custom" ? "" : preset;
-  const { start, end } = preset === "week" ? recentWeek() : custom;
+  // Hydrate the exact date range served by FastAPI, even across midnight.
+  // Once the report data refreshes, resume the browser's rolling week.
+  const week = pages === initial && initialWeek ? initialWeek : recentWeek();
+  const { start, end } = preset === "week" ? week : custom;
   const invalidRange = Boolean(start && end && start > end);
   const visible = pages?.filter(({ report_date: day }) =>
     day.startsWith(month) && (!start || day >= start) && (!end || day <= end)
@@ -106,7 +145,7 @@ export default function Focus({ archive, initial }: { archive: boolean; initial?
             <option value="week">最近一周</option>
             <option value="">全部月份</option>
             {preset === "custom" && <option value="custom" disabled>自定义范围</option>}
-            {months.map(value => <option key={value} value={value}>{value.replace("-", " 年 ")} 月</option>)}
+            {months.map(value => <MonthOption key={value} value={value} />)}
           </select>
           <div role="group" aria-label="按日期范围筛选"
             className="grid w-full grid-cols-2 gap-2 max-lg:order-last text-sm text-gray-400 max-[360px]:grid-cols-1 lg:w-auto lg:gap-4">
@@ -136,25 +175,8 @@ export default function Focus({ archive, initial }: { archive: boolean; initial?
       {!failed && pages?.length === 0 && <p className="border-t border-dark-700 py-12 text-center text-gray-400">暂时没有发布社会关注页面</p>}
       <ol className="ml-2 border-l border-dark-600">
         {visible.map(page => (
-          <li key={page.id} className="relative pb-4 pl-5 md:pl-8">
-            <a href={`/focus/${page.id}`} target="_blank" rel="noopener noreferrer"
-              onClick={refreshAfterOpen} onAuxClick={event => { if (event.button === 1) refreshAfterOpen(); }}
-              className="group flex flex-wrap items-center justify-end gap-3 rounded-xl border border-dark-600 bg-dark-900 p-5 transition-colors hover:border-accent/70 focus-visible:outline-accent md:flex-nowrap md:gap-6 md:px-7">
-              <span aria-hidden="true" className="absolute -left-1.5 size-3 rounded-full border-2 border-dark-950 bg-accent ring-1 ring-accent/40" />
-              <div className="w-full min-w-0 items-center gap-5 md:flex md:flex-1">
-                <h3 className="flex shrink-0 items-center gap-3">
-                  <time dateTime={page.report_date} className="font-mono text-xl font-bold text-white group-hover:text-accent md:text-2xl">{page.report_date}</time>
-                  {page.id === pages?.[0]?.id && <span className="rounded bg-accent/10 px-2 py-1 text-xs text-accent">最新</span>}
-                </h3>
-                {page.title && <p className="mt-2 text-sm text-gray-300 md:mt-0 md:text-base">{page.title}</p>}
-              </div>
-              <span className="inline-flex shrink-0 items-center gap-1.5 text-sm text-gray-400">
-                <ViewIcon />
-                浏览 <span className="font-mono tabular-nums text-gray-200">{page.views?.toLocaleString("zh-CN") ?? "—"}</span> 次
-              </span>
-              <span aria-hidden="true" className="text-xl text-accent motion-safe:transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5">↗</span>
-            </a>
-          </li>
+          <FocusRow key={page.id} page={page} latest={page.id === pages?.[0]?.id}
+            refreshAfterOpen={refreshAfterOpen} />
         ))}
       </ol>
     </div>

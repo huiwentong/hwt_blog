@@ -17,7 +17,7 @@ const app = (
   </StrictMode>
 );
 
-if (path === "/" && initial?.path === path && root.hasAttribute("data-home")) {
+if (initial?.path === path && root.matches("[data-home], [data-focus]")) {
   hydrateRoot(root, app);
 } else {
   createRoot(root).render(app);
