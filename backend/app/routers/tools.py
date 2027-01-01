@@ -1,10 +1,11 @@
 import hashlib
 import re
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import ToolItem, H5Page
+from app.traffic import record_visit
 from app.schemas import (
     ToolResponse,
     ToolCreate,
@@ -116,6 +117,7 @@ def delete_h5_page(h5_id: int, db: Session = Depends(get_db)):
 @router.get("/h5/{slug}", response_class=HTMLResponse)
 def h5_page(
     slug: str,
+    request: Request,
     db: Session = Depends(get_db)
 ):
     page = get_h5_from_db(db, slug)
@@ -123,4 +125,6 @@ def h5_page(
     if not page:
         raise HTTPException(404, "Page not found")
 
-    return HTMLResponse(content=published_html(page.content))
+    response = HTMLResponse(content=published_html(page.content), headers={"Cache-Control": "no-store"})
+    record_visit(db, request, response)
+    return response

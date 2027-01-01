@@ -6,13 +6,14 @@ import re
 from datetime import date
 from html import escape
 
-from fastapi import APIRouter, Depends, Header, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from fastapi.responses import HTMLResponse
 from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import FocusPage
+from app.traffic import record_visit
 
 router = APIRouter(prefix="/focus", tags=["focus"])
 
@@ -35,6 +36,7 @@ class FocusSummary(BaseModel):
     id: int
     report_date: date
     title: str
+    views: int
 
 
 class FocusCreate(BaseModel):
@@ -45,7 +47,7 @@ class FocusCreate(BaseModel):
 
 @router.get("", response_model=list[FocusSummary])
 def list_focus(db: Session = Depends(get_db)):
-    return db.query(FocusPage.id, FocusPage.report_date, FocusPage.title).order_by(
+    return db.query(FocusPage.id, FocusPage.report_date, FocusPage.title, FocusPage.views).order_by(
         FocusPage.report_date.desc(), FocusPage.id.desc()
     ).all()
 
@@ -61,7 +63,7 @@ def create_focus(payload: FocusCreate, db: Session = Depends(get_db)):
 
 
 @router.get("/{page_id}", response_class=HTMLResponse)
-def view_focus(page_id: int, db: Session = Depends(get_db)):
+def view_focus(page_id: int, request: Request, db: Session = Depends(get_db)):
     page = db.get(FocusPage, page_id)
     if not page:
         raise HTTPException(404, "Focus page not found")
@@ -79,10 +81,12 @@ def view_focus(page_id: int, db: Session = Depends(get_db)):
             r"<title\b[^>]*>.*?</title\s*>", lambda _: label, head[1], count=1, flags=re.I | re.S,
         )
         html = html[:head.start(1)] + inner + ("" if replaced else label) + html[head.end(1):]
-    return HTMLResponse(html, headers={
+    response = HTMLResponse(html, headers={
         "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-popups-to-escape-sandbox allow-downloads",
-        "Cache-Control": "no-cache",
+        "Cache-Control": "no-store",
     })
+    record_visit(db, request, response, focus_id=page_id)
+    return response
 
 
 @router.delete("/{page_id}", dependencies=[Depends(require_publisher)])

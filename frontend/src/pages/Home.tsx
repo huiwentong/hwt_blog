@@ -1,11 +1,12 @@
 import { useState, useEffect, useRef } from "react";
-import { api } from "../api";
+import ViewIcon from "../components/ViewIcon";
 import type { ArticleMeta, SiteInfo } from "../types";
 
 const compactHero = "(width < 48rem), (pointer: coarse) and (height < 32rem)";
 
 interface HomeProps {
   articles: ArticleMeta[];
+  siteInfo: SiteInfo | null;
   onNavigate: (page: "home" | "articles" | "article" | "tool" | "my" | "about", id?: number) => void;
 }
 
@@ -428,16 +429,32 @@ function AnimatedCounter({ target, label }: { target: number; label: string }) {
   );
 }
 
+function TrafficStats({ info }: { info: SiteInfo | null }) {
+  return (
+    <dl aria-label="全站访问统计" className="mt-6 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-sm text-gray-300 md:mt-8 md:gap-x-7">
+      <div className="flex items-center gap-2">
+        <dt className="flex items-center gap-1.5">
+          <svg aria-hidden="true" className="size-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round">
+            <circle cx="9" cy="8" r="3.5" />
+            <path d="M2 20v-1a7 5 0 0 1 14 0v1M16 5a3.5 3.5 0 0 1 0 6.5M18 14.5c2.5.7 4 2.3 4 4.5v1" />
+          </svg>
+          累计访客
+        </dt>
+        <dd className="font-mono text-base font-bold text-accent tabular-nums">{info?.total_visitors?.toLocaleString("zh-CN") ?? "—"}</dd>
+      </div>
+      <div className="flex items-center gap-2">
+        <dt className="flex items-center gap-1.5"><ViewIcon />访问次数</dt>
+        <dd className="font-mono text-base font-bold text-accent tabular-nums">{info?.total_visits?.toLocaleString("zh-CN") ?? "—"}</dd>
+      </div>
+    </dl>
+  );
+}
+
 // ─── Main Home Component ────────────────────────────────────────
-export default function Home({ articles, onNavigate }: HomeProps) {
-  const [siteInfo, setSiteInfo] = useState<SiteInfo | null>(null);
+export default function Home({ articles, siteInfo, onNavigate }: HomeProps) {
   // const [mousePos, setMousePos] = useState({ x: 0, y: 0 });
   const [showArticles, setShowArticles] = useState(false);
   const heroRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    api.getSiteInfo().then(setSiteInfo).catch(() => {});
-  }, []);
 
   // const handleMouseMove = useCallback((e: MouseEvent) => {
   //   setMousePos({ x: e.clientX, y: e.clientY });
@@ -488,8 +505,9 @@ export default function Home({ articles, onNavigate }: HomeProps) {
             <button className="rounded-lg bg-accent px-5 font-bold text-dark-950" onClick={() => onNavigate("articles")}>浏览文章 →</button>
             <button className="rounded-lg border border-dark-600 bg-dark-900 px-5" onClick={() => onNavigate("about")}>关于我</button>
           </div>
-          <dl className="mt-6 grid grid-cols-3 border-t border-white/10 pt-5">
-            {[["文章", totalArticles], ["阅读", totalViews], ["分类", siteInfo?.categories.length]].map(([label, value]) => (
+          <TrafficStats info={siteInfo} />
+          <dl className="mt-5 grid grid-cols-3 border-t border-white/10 pt-5">
+            {[["文章", totalArticles], ["文章阅读", totalViews], ["分类", siteInfo?.categories.length]].map(([label, value]) => (
               <div key={label} className="flex flex-col-reverse items-center gap-1 border-white/10 not-first:border-l">
                 <dt className="text-xs text-gray-400">{label}</dt>
                 <dd className="font-bold text-xl text-gray-100">{siteInfo ? value : "—"}</dd>
@@ -552,6 +570,7 @@ export default function Home({ articles, onNavigate }: HomeProps) {
                   $ about_me()
                 </button>
               </div>
+              <TrafficStats info={siteInfo} />
             </div>
 
             <ScrollIndicator />
@@ -566,7 +585,7 @@ export default function Home({ articles, onNavigate }: HomeProps) {
             <div className="max-w-4xl mx-auto">
               <div className="grid grid-cols-3 gap-8 md:gap-16">
                 <AnimatedCounter target={totalArticles} label="ARTICLES" />
-                <AnimatedCounter target={totalViews} label="VIEWS" />
+                <AnimatedCounter target={totalViews} label="ARTICLE VIEWS" />
                 <AnimatedCounter target={siteInfo?.categories.length ?? 0} label="CATEGORIES" />
               </div>
             </div>

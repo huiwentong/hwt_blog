@@ -55,6 +55,21 @@ class FocusPage(Base):
     report_date = Column(Date, nullable=False, index=True)
     title = Column(String(200), nullable=False, default="")
     content = Column(Text, nullable=False)
+    views = Column(Integer, nullable=False, server_default=text("0"))
+
+
+class SiteVisitor(Base):
+    __tablename__ = "site_visitors"
+
+    token_hash = Column(String(64), primary_key=True)
+
+
+class SiteTraffic(Base):
+    __tablename__ = "site_traffic"
+
+    id = Column(Integer, primary_key=True)
+    total_visitors = Column(Integer, nullable=False)
+    total_visits = Column(Integer, nullable=False)
 
 
 class ToolItem(Base):

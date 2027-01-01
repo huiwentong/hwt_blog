@@ -140,6 +140,7 @@ uv run main.py         # 或双击 start.bat
 |---------|------------|----------------------------------|
 | HOME    | home       | 综合主页，时间轴展示最新文章      |
 | ARTICLE | articles   | 博客文章列表 (分类过滤 + 搜索)    |
+| FOCUS   | #focus     | 社会关注汇报，按日期归档并显示每篇浏览次数 |
 | TOOL    | tool       | 自研工具分享                     |
 | MY      | my         | 音乐 / 照片 / 电影               |
 | ABOUT   | about      | 彩蛋页面，终端启动动画            |
@@ -168,7 +169,7 @@ uv run main.py         # 或双击 start.bat
 | 自动 migration | 启动时自动 ALTER TABLE 添加新列、修复 NULL 值 |
 | UA 解析 | 从 User-Agent 提取操作系统和浏览器信息 |
 | 评论捕获 | 自动记录评论者 IP (支持 X-Forwarded-For) |
-| 浏览量统计 | 每次 GET 详情自动 +1，`server_default` 确保数据库级默认值 |
+| 浏览量统计 | 全站访客与访问次数、文章阅读量、每篇社会关注汇报的浏览次数分别统计 |
 
 ### 管理后端 (桌面 GUI)
 
@@ -188,7 +189,8 @@ uv run main.py         # 或双击 start.bat
 | 方法 | 路径 | 说明 |
 |------|------|------|
 | GET | `/api/health` | 健康检查 |
-| GET | `/api/site-info` | 站点统计 (文章数/浏览量/评论数/分类) |
+| GET | `/api/site-info` | 读取全站累计访客、访问次数、文章数、文章阅读量、评论数和分类 |
+| POST | `/api/visits` | 记录一次主站页面访问，返回 204 |
 | GET | `/api/articles` | 文章列表 (?page, ?limit, ?category) |
 | GET | `/api/articles/:id` | 文章详情 (自动 +1 浏览) |
 | GET/POST | `/api/articles/:id/comments` | 评论列表 / 新增评论 |
@@ -196,6 +198,14 @@ uv run main.py         # 或双击 start.bat
 | GET | `/api/media` | 媒体列表 (?type=music\|photo\|movie) |
 
 ---
+
+## 访问统计
+
+首页首屏显示累计访客（`total_visitors`）和访问次数（`total_visits`）。打开、刷新主站或切换到另一个站内页面时记一次访问。直接打开社会关注汇报或本站托管的工具 H5 时，由后端计一次访问。列表轮询、切换日期、读取站点统计和健康检查均不计数。原有的 `total_views` 只表示博客文章阅读量。
+
+同一浏览器通过有效期一年的第一方 Cookie `hwt_visitor` 去重，每次访问续期。统计表只保存随机标识的摘要和汇总数字，不记录 IP 或访问轨迹。更换设备或浏览器、清除或禁用 Cookie 可能重复计算访客。
+
+全站计数及汇报浏览量从功能上线时开始累计。后端启动时自动建表，并为已有汇报补充初值为 0 的 `views` 字段。每次成功打开 `/api/focus/{id}` 时仅增加对应汇报的浏览次数，同日多篇按 ID 分开统计。数据保存在原有 SQLite 卷内。
 
 ## 社会关注（Focus）
 

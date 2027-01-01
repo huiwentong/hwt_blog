@@ -91,6 +91,8 @@ class CategoryCount(BaseModel):
 class SiteInfoResponse(BaseModel):
     total_articles: int
     total_views: int
+    total_visitors: int
+    total_visits: int
     total_comments: int
     categories: list[CategoryCount]
 

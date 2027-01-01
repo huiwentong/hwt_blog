@@ -26,6 +26,7 @@ export interface FocusItem {
   id: number;
   report_date: string;
   title: string;
+  views: number;
 }
 
 export interface ToolItem {
@@ -61,6 +62,8 @@ export interface CategoryCount {
 export interface SiteInfo {
   total_articles: number;
   total_views: number;
+  total_visitors: number;
+  total_visits: number;
   total_comments: number;
   categories: CategoryCount[];
 }

@@ -1,6 +1,6 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { api } from "./api";
-import type { ArticleMeta } from "./types";
+import type { ArticleMeta, SiteInfo } from "./types";
 import { toolsPage, mediaPage } from "./api/pageData";
 import Navbar from "./components/Navbar";
 import MusicPlayer from "./components/MusicPlayer";
@@ -15,9 +15,41 @@ import About from "./pages/About";
 
 export type Page = "home" | "articles" | "article" | "tool" | "focus" | "my" | "about";
 
+function useSiteTraffic(route: string) {
+  const [info, setInfo] = useState<SiteInfo | null>(null);
+  const lastVisit = useRef<{ route: string; done: Promise<void> } | null>(null);
+
+  useEffect(() => {
+    // Reuse the same visit on StrictMode's effect replay. Queue fast navigations
+    // so the browser receives its first visitor cookie before the next request.
+    if (lastVisit.current?.route !== route) {
+      const previous = lastVisit.current?.done ?? Promise.resolve();
+      lastVisit.current = { route, done: previous.then(api.recordVisit).catch(() => {}) };
+    }
+    if (route !== "home") return;
+
+    let active = true;
+    const refresh = () => {
+      if (!active) return;
+      api.getSiteInfo().then(data => {
+        if (active) setInfo(data);
+      }).catch(() => {});
+    };
+    void lastVisit.current.done.then(refresh);
+    window.addEventListener("focus", refresh);
+    return () => {
+      active = false;
+      window.removeEventListener("focus", refresh);
+    };
+  }, [route]);
+
+  return info;
+}
+
 function App() {
   const [page, setPage] = useState<Page>(() => location.hash === "#focus" ? "focus" : "home");
   const [articleId, setArticleId] = useState<number | null>(null);
+  const siteInfo = useSiteTraffic(page === "article" ? `article:${articleId}` : page);
 
   useEffect(() => {
     void Promise.allSettled([toolsPage.load(), mediaPage.load()]);
@@ -53,8 +85,6 @@ function App() {
 
   const renderPage = () => {
     switch (page) {
-      case "home":
-        return <Home articles={homeArticles ?? []} onNavigate={navigate} />;
       case "articles":
         return <ArticleList initialArticles={homeArticles} onNavigate={navigate} />;
       case "article":
@@ -67,8 +97,8 @@ function App() {
         return <My />;
       case "about":
         return <About />;
-      default:
-        return <Home articles={homeArticles ?? []} onNavigate={navigate} />;
+      case "home":
+        return <Home articles={homeArticles ?? []} siteInfo={siteInfo} onNavigate={navigate} />;
     }
   };
 

@@ -52,5 +52,13 @@ export const api = {
     ),
 
   // Site info
+  recordVisit: async () => {
+    const res = await fetch(`${API_BASE}/visits`, {
+      method: "POST",
+      keepalive: true,
+      signal: AbortSignal.timeout(5000),
+    });
+    if (!res.ok) throw new Error(`API error: ${res.status}`);
+  },
   getSiteInfo: () => fetchJSON<SiteInfo>("/site-info"),
 };
